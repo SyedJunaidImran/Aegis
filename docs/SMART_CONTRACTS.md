@@ -8,29 +8,28 @@
 
 ## Table of Contents
 
-1. [Why Use a Smart Contract for Event Ticketing?](#1-why-use-a-smart-contract-for-event-ticketing)
+1. [Role Division: ethers.js vs. Web3j vs. Solidity](#1-role-division-ethersjs-vs-web3j-vs-solidity)
 2. [The 10 Mandatory Blockchain Capabilities](#2-the-10-mandatory-blockchain-capabilities)
-3. [Contract Architecture & OpenZeppelin Inheritance](#3-contract-architecture--openzeppelin-inheritance)
+3. [Contract Architecture & OpenZeppelin v5 Inheritance](#3-contract-architecture--openzeppelin-v5-inheritance)
 4. [Data Structures & State Variables](#4-data-structures--state-variables)
 5. [Anti-Scalping: Smart-Contract-Enforced Face-Value Cap](#5-anti-scalping-smart-contract-enforced-face-value-cap)
-6. [Controlling Transfers: Blocking Secondary Market Scalping](#6-controlling-transfers-blocking-secondary-market-scalping)
-7. [Complete Function Reference](#7-complete-function-reference)
-8. [Events & Off-Chain Indexing (Web3j)](#8-events--off-chain-indexing-web3j)
-9. [Hardhat Compilation, Testing & Deployment](#9-hardhat-compilation-testing--deployment)
+6. [Controlled Transfers: OpenZeppelin v5 `_update` Override](#6-controlled-transfers-openzeppelin-v5-_update-override)
+7. [FIFO Waitlist: Loop-Free $O(1)$ Allocation](#7-fifo-waitlist-loop-free-o1-allocation)
+8. [Complete Function Reference](#8-complete-function-reference)
+9. [Events & Off-Chain Indexing (Web3j)](#9-events--off-chain-indexing-web3j)
+10. [Automated Test Suite Specification](#10-automated-test-suite-specification)
 
 ---
 
-## 1. Why Use a Smart Contract for Event Ticketing?
+## 1. Role Division: ethers.js vs. Web3j vs. Solidity
 
-In traditional web2 ticketing platforms (like Ticketmaster or StubHub), the database is private and centralized:
-- The platform or scalpers can manipulate pricing, supply, or ticket ownership behind closed doors.
-- Resale markups of 500% to 1000% are rampant because secondary platforms profit from high percentage fees.
-- Buyers cannot independently verify whether a ticket is authentic before arriving at the venue.
+To avoid confusion during technical reviews, Aegis establishes clear boundaries for each blockchain component:
 
-By deploying **`AegisTicket.sol`** on Ethereum Sepolia:
-1. **Immutable Code**: Once deployed, the rules of the contract cannot be changed by anyone—not even the developer or platform administrators.
-2. **Mathematical Anti-Scalping**: The contract itself rejects any resale transaction where the asking price exceeds the original face value.
-3. **Provable Authenticity**: Anyone with an internet connection can verify who owns a ticket, what event it belongs to, and whether it has already been used for entry.
+| Component | Technology | Primary Role |
+|---|---|---|
+| **Frontend Web3 Client** | **ethers.js v6** + MetaMask | Connects to user wallet, prompts user for transaction approvals (`mintTicket`, `listForResale`, `buyResaleTicket`), and broadcasts signed transactions to Sepolia. |
+| **Backend Web3 Client** | **Web3j** (Java 21) | Reads contract state, monitors events, queries transaction receipts by `txHash`, and reconciles database state. **Never marks a ticket confirmed without a verified receipt.** |
+| **On-Chain Truth Authority**| **Solidity Smart Contract** (`AegisTicket.sol`) | The single immutable authority for ticket existence, NFT token ID ownership, anti-scalping price caps, and gate entry status (`isUsed`). |
 
 ---
 
@@ -43,23 +42,23 @@ By deploying **`AegisTicket.sol`** on Ethereum Sepolia:
 | **1** | **ERC-721 NFT-Based Issuance** | Inherits OpenZeppelin `ERC721Enumerable`; each ticket is a distinct token ID |
 | **2** | **On-Chain Event Registration** | `registerEvent()` records event ID, organizer address, capacity, and original price |
 | **3** | **Organizer Wallet Authorization** | Access control mapping `authorizedOrganizers` managed via `onlyOwner` |
-| **4** | **Controlled Ticket Transfers** | Overrides `_update()` to block standard `transferFrom` without smart contract approval |
+| **4** | **Controlled Ticket Transfers** | Overrides OpenZeppelin v5 `_update()` to block standard `transferFrom` without approval |
 | **5** | **Original Face-Value Resale Cap** | `require(price <= events[eventId].ticketPrice)` hardcoded in `listForResale()` |
 | **6** | **Official Ticket Resale Mechanism** | `listForResale()`, `buyResaleTicket()`, and `cancelResaleListing()` |
-| **7** | **FIFO Waitlist Allocation Support** | `buyResaleTicket()` supports an optional `reservedBuyer` parameter for waitlist priority |
+| **7** | **FIFO Waitlist Allocation Support** | `reservedBuyer` & `reservedUntil` grant exclusive purchase priority with zero loops |
 | **8** | **On-Chain Ticket Lifecycle** | Tracks state transitions: Minted $\to$ Listed $\to$ Resold $\to$ Used |
 | **9** | **Ticket Authenticity Verification** | `verifyTicket(tokenId)` public view function returning owner, event, and used status |
 | **10**| **On-Chain Entry & Duplicate Prevention** | `markAsUsed(tokenId)` sets permanent one-way `isUsed = true` flag |
 
 ---
 
-## 3. Contract Architecture & OpenZeppelin Inheritance
+## 3. Contract Architecture & OpenZeppelin v5 Inheritance
 
 We implement **one unified smart contract** (`AegisTicket.sol`) rather than fragmenting logic across multiple contracts:
 
 ```
 AegisTicket.sol
-├── OpenZeppelin ERC721           (Core NFT standard: ownership, approvals)
+├── OpenZeppelin ERC721           (Core NFT standard: ownership, metadata)
 ├── OpenZeppelin ERC721Enumerable (On-chain token enumeration & indexing)
 └── OpenZeppelin Ownable          (Contract deployer administrative controls)
 ```
@@ -99,7 +98,7 @@ contract AegisTicket is ERC721, ERC721Enumerable, Ownable {
         bool isUsed;              // Scanned at venue gate (one-way flag)
         bool isListedForResale;   // Currently offered on official resale
         uint256 resalePrice;      // Listed resale price in wei (<= ticketPrice)
-        address reservedBuyer;    // Optional: waitlist beneficiary (address(0) for public)
+        address reservedBuyer;    // Optional: waitlist beneficiary address
         uint256 reservedUntil;    // Expiration timestamp of waitlist priority window
     }
 
@@ -123,7 +122,7 @@ contract AegisTicket is ERC721, ERC721Enumerable, Ownable {
 
     event EventRegistered(uint256 indexed eventId, address indexed organizer, uint256 maxTickets, uint256 ticketPrice);
     event TicketMinted(uint256 indexed tokenId, uint256 indexed eventId, address indexed buyer, uint256 price);
-    event TicketListedForResale(uint256 indexed tokenId, uint256 price, address indexed reservedBuyer);
+    event TicketListedForResale(uint256 indexed tokenId, uint256 price, address indexed reservedBuyer, uint256 reservedUntil);
     event TicketResold(uint256 indexed tokenId, address indexed seller, address indexed buyer, uint256 price);
     event ResaleListingCancelled(uint256 indexed tokenId);
     event TicketUsed(uint256 indexed tokenId, uint256 indexed eventId);
@@ -136,10 +135,6 @@ contract AegisTicket is ERC721, ERC721Enumerable, Ownable {
 
 ## 5. Anti-Scalping: Smart-Contract-Enforced Face-Value Cap
 
-### The Problem with Traditional Resale
-In existing systems, a scalper purchases a ticket for 0.05 ETH and immediately lists it on a secondary site for 0.50 ETH.
-
-### The Aegis Smart Contract Solution
 In `AegisTicket.sol`, when any user attempts to list a ticket for resale:
 
 ```solidity
@@ -162,27 +157,35 @@ function listForResale(
         price <= events[eventId].ticketPrice, 
         "Anti-scalping: resale price cannot exceed original face value"
     );
+    require(price > 0, "Resale price must be greater than zero");
+
+    uint256 reservedUntil = 0;
+    if (reservedBuyer != address(0)) {
+        reservedUntil = block.timestamp + reservationDuration;
+    }
 
     tickets[tokenId].isListedForResale = true;
     tickets[tokenId].resalePrice = price;
     tickets[tokenId].reservedBuyer = reservedBuyer;
-    tickets[tokenId].reservedUntil = block.timestamp + reservationDuration;
+    tickets[tokenId].reservedUntil = reservedUntil;
 
-    emit TicketListedForResale(tokenId, price, reservedBuyer);
+    emit TicketListedForResale(tokenId, price, reservedBuyer, reservedUntil);
 }
 ```
 
 ### Why This is 100% Tamper-Proof
-- Even if a seller modifies the frontend or calls the contract directly via Etherscan, the EVM execution reverts if `price > ticketPrice`.
+- Even if a seller alters the frontend or calls the contract directly via Etherscan, the EVM execution reverts if `price > ticketPrice`.
 - Profit from scalping is physically prevented by the blockchain.
 
 ---
 
-## 6. Controlling Transfers: Blocking Secondary Market Scalping
+## 6. Controlled Transfers: OpenZeppelin v5 `_update` Override
 
-If users were free to call standard ERC-721 `transferFrom(from, to, tokenId)`, scalpers could agree to take payments in fiat off-platform (e.g., PayPal/Venmo for 10x the price) and then transfer the NFT directly to the buyer's wallet.
+### 6.1 The Scalping Bypass Problem
+Standard ERC-721 contracts allow users to call `transferFrom` or `safeTransferFrom`. Scalpers could bypass the anti-scalping price cap by selling tickets for cash/crypto off-platform and doing a direct transfer for 0 ETH.
 
-To prevent this exploit, `AegisTicket.sol` overrides OpenZeppelin v5's internal `_update()` function:
+### 6.2 The `_update` Solution
+In OpenZeppelin Contracts v5, all token transfers, mints, and burns flow through internal `_update()`. We override this hook to enforce transfer controls:
 
 ```solidity
 function _update(
@@ -192,14 +195,24 @@ function _update(
 ) internal override(ERC721, ERC721Enumerable) returns (address) {
     address from = _ownerOf(tokenId);
 
-    // Allow minting (from == address(0)) or burning (to == address(0))
-    if (from != address(0) && to != address(0)) {
-        // Transfer is only permitted if initiated by official smart contract resale
+    // CASE 1: MINTING (from == address(0))
+    // Allowed when initiated by mintTicket()
+    if (from == address(0)) {
+        require(_isApprovedTransfer[tokenId], "Direct minting unauthorized");
+        delete _isApprovedTransfer[tokenId];
+    }
+    // CASE 2: BURNING / CANCELLATION (to == address(0))
+    // Allowed for authorized cancellations
+    else if (to == address(0)) {
+        // Allow burning
+    }
+    // CASE 3: PEER-TO-PEER TRANSFER (from != 0 && to != 0)
+    // BLOCKS all direct transfers unless initiated by official buyResaleTicket()
+    else {
         require(
-            _isApprovedTransfer[tokenId], 
+            _isApprovedTransfer[tokenId],
             "Direct peer-to-peer transfers disabled. Use official Aegis resale."
         );
-        // Clear flag after single use
         delete _isApprovedTransfer[tokenId];
     }
 
@@ -209,104 +222,55 @@ function _update(
 
 ---
 
-## 7. Complete Function Reference
+## 7. FIFO Waitlist: Loop-Free $O(1)$ Allocation
 
-### 7.1 Administrative Functions
+### 7.1 The Threat of On-Chain Loops
+Iterating over dynamic arrays in Solidity (`for (uint i = 0; i < waitlist.length; i++)`) is a serious vulnerability:
+- Gas cost scales linearly with waitlist size ($O(N)$).
+- A large waitlist will hit the 30,000,000 block gas limit, causing transactions to revert and permanently bricking the contract.
 
-#### `authorizeOrganizer(address organizer)`
-- **Caller**: Contract Owner (`onlyOwner`)
-- **Action**: Whitelists an organizer wallet address.
-- **Why**: Ensures only approved organizers can create official events and scan tickets.
-
-#### `revokeOrganizer(address organizer)`
-- **Caller**: Contract Owner (`onlyOwner`)
-- **Action**: Removes an organizer wallet address from the whitelist.
-
----
-
-### 7.2 Event Functions
-
-#### `registerEvent(uint256 eventId, uint256 maxTickets, uint256 ticketPrice)`
-- **Caller**: Authorized Organizer (`require(authorizedOrganizers[msg.sender])`)
-- **Checks**:
-  - `events[eventId].organizer == address(0)` (event ID not already registered)
-  - `maxTickets > 0`
-  - `ticketPrice > 0`
-- **Action**: Stores event metadata on-chain and sets `isActive = true`.
+### 7.2 The Aegis $O(1)$ Solution
+Aegis eliminates loops entirely:
+1. **Relational Queue in Supabase PostgreSQL**: Tracks the waitlist positions (`position = 1, 2, 3...`).
+2. **Next Eligible Buyer Identified**: Backend identifies the top waitlist candidate ($O(1)$ database query).
+3. **Targeted On-Chain Reservation**: When the resale ticket is listed, `reservedBuyer` is set to that user's address with an expiry window (`reservedUntil`):
+   ```solidity
+   // Inside buyResaleTicket(tokenId)
+   if (ticket.reservedBuyer != address(0) && block.timestamp <= ticket.reservedUntil) {
+       require(
+           msg.sender == ticket.reservedBuyer,
+           "Ticket is temporarily reserved for waitlist buyer"
+       );
+   }
+   ```
+4. **Outcome**: Constant $O(1)$ gas cost on-chain. If the waitlist buyer purchases, the ticket transfers. If they fail to purchase within 15 minutes, the reservation expires and the ticket opens to the public or the next waitlist candidate.
 
 ---
 
-### 7.3 Primary Ticket Minting
+## 8. Complete Function Reference
 
-#### `mintTicket(uint256 eventId) external payable returns (uint256)`
-- **Caller**: Any public buyer via MetaMask
-- **Checks**:
-  - Event exists and is active (`events[eventId].isActive`)
-  - Correct payment submitted (`msg.value == events[eventId].ticketPrice`)
-  - Quota not exceeded (`events[eventId].ticketsMinted < events[eventId].maxTickets`)
-- **Flow**:
-  1. Increment `_nextTokenId`.
-  2. Set `_isApprovedTransfer[tokenId] = true`.
-  3. Call internal `_safeMint(msg.sender, tokenId)`.
-  4. Initialize `tickets[tokenId]` record.
-  5. Increment `events[eventId].ticketsMinted`.
-  6. Forward ETH payment to organizer (`payable(events[eventId].organizer).transfer(msg.value)`).
-  7. Emit `TicketMinted(tokenId, eventId, msg.sender, msg.value)`.
-  8. Return `tokenId`.
+### 8.1 Administrative Functions
+- `authorizeOrganizer(address organizer) external onlyOwner`: Whitelist an organizer wallet address.
+- `revokeOrganizer(address organizer) external onlyOwner`: Revoke organizer privileges.
 
----
+### 8.2 Event Functions
+- `registerEvent(uint256 eventId, uint256 maxTickets, uint256 ticketPrice) external`: Authorized organizer creates event on-chain.
 
-### 7.4 Official Resale & Waitlist Functions
+### 8.3 Ticket Functions
+- `mintTicket(uint256 eventId) external payable returns (uint256)`: Buyer purchases primary ticket. Checks exact ETH payment, mints NFT, forwards ETH to organizer.
+- `listForResale(uint256 tokenId, uint256 price, address reservedBuyer, uint256 reservationDuration) external`: Token owner lists ticket. Enforces `price <= ticketPrice`.
+- `buyResaleTicket(uint256 tokenId) external payable`: Buyer purchases resale ticket. Checks payment, respects `reservedBuyer` priority, forwards payment to seller, executes controlled transfer.
+- `cancelResaleListing(uint256 tokenId) external`: Owner removes ticket from resale.
 
-#### `listForResale(uint256 tokenId, uint256 price, address reservedBuyer, uint256 reservationDuration)`
-- **Caller**: Current ticket owner (`ownerOf(tokenId) == msg.sender`)
-- **Checks**:
-  - `!tickets[tokenId].isUsed`
-  - `!tickets[tokenId].isListedForResale`
-  - `price <= events[eventId].ticketPrice` (Anti-Scalping Rule)
-- **Action**: Marks ticket as listed, stores asking price and optional waitlist beneficiary.
-
-#### `buyResaleTicket(uint256 tokenId) external payable`
-- **Caller**: Any buyer, or the designated waitlist beneficiary
-- **Checks**:
-  - Ticket is listed for resale
-  - Correct payment submitted (`msg.value == tickets[tokenId].resalePrice`)
-  - Waitlist priority check: If `reservedBuyer != address(0)` and `block.timestamp <= reservedUntil`, only `msg.sender == reservedBuyer` may purchase. Once the reservation expires, it opens to the public.
-  - Buyer is not current seller (`msg.sender != seller`)
-- **Flow**:
-  1. Record current seller address.
-  2. Clear resale listing state (`isListedForResale = false`, `resalePrice = 0`).
-  3. Transfer ETH payment to seller (`payable(seller).transfer(msg.value)`).
-  4. Set `_isApprovedTransfer[tokenId] = true`.
-  5. Call internal `_transfer(seller, msg.sender, tokenId)`.
-  6. Emit `TicketResold(tokenId, seller, msg.sender, msg.value)`.
-
-#### `cancelResaleListing(uint256 tokenId) external`
-- **Caller**: Ticket owner (`ownerOf(tokenId) == msg.sender`)
-- **Action**: Cancels active resale listing and restores standard ownership state.
+### 8.4 Verification Functions
+- `verifyTicket(uint256 tokenId) external view returns (address owner, uint256 eventId, uint256 ticketPrice, bool isUsed, bool isListedForResale)`: Public view function for gate scanner or explorer check.
+- `markAsUsed(uint256 tokenId) external`: Authorized organizer scans ticket, sets `isUsed = true`. Irreversible duplicate-entry prevention.
 
 ---
 
-### 7.5 Gate Entry & Duplicate Prevention
+## 9. Events & Off-Chain Indexing (Web3j)
 
-#### `verifyTicket(uint256 tokenId) external view returns (address owner, uint256 eventId, bool isUsed)`
-- **Caller**: Public view (zero gas cost)
-- **Returns**: Current owner address, associated event ID, and whether ticket has been used.
-
-#### `markAsUsed(uint256 tokenId) external`
-- **Caller**: Authorized Event Organizer (`require(msg.sender == events[tickets[tokenId].eventId].organizer)`)
-- **Checks**:
-  - `!tickets[tokenId].isUsed` (prevents double entry!)
-  - `!tickets[tokenId].isListedForResale`
-- **Flow**:
-  1. Set `tickets[tokenId].isUsed = true`.
-  2. Emit `TicketUsed(tokenId, eventId)`.
-
----
-
-## 8. Events & Off-Chain Indexing (Web3j)
-
-Solidity events allow the Spring Boot backend to stay synchronized with Ethereum Sepolia with low latency:
+The Spring Boot backend listens for these events to update Supabase PostgreSQL:
 
 ```
 Smart Contract (Sepolia)                Spring Boot Backend (Web3j)
@@ -314,7 +278,7 @@ Smart Contract (Sepolia)                Spring Boot Backend (Web3j)
          │  emit TicketMinted(tokenId, buyer)      │
          ├────────────────────────────────────────>│  Update Supabase PostgreSQL:
          │                                         │  tickets.token_id = tokenId
-         │                                         │  tickets.status = 'MINTED'
+         │                                         │  tickets.status = 'CONFIRMED'
          │                                         │
          │  emit TicketResold(tokenId, to, price)  │
          ├────────────────────────────────────────>│  Update Supabase PostgreSQL:
@@ -324,47 +288,44 @@ Smart Contract (Sepolia)                Spring Boot Backend (Web3j)
 
 ---
 
-## 9. Hardhat Compilation, Testing & Deployment
+## 10. Automated Test Suite Specification
 
-### Directory Structure
-```
-blockchain/
-├── contracts/
-│   └── AegisTicket.sol
-├── scripts/
-│   └── deploy.js
-├── test/
-│   └── AegisTicket.test.js
-├── .env.example
-├── hardhat.config.js
-└── package.json
-```
+The automated Hardhat test suite (`blockchain/test/AegisTicket.test.js`) verifies all 10 features:
 
-### Essential Hardhat Commands
-
-```bash
-# 1. Compile contract and generate JSON ABI artifacts
-npx hardhat compile
-
-# 2. Run automated Mocha/Chai test suite
-npx hardhat test
-
-# 3. Start local Hardhat EVM node for development
-npx hardhat node
-
-# 4. Deploy to Ethereum Sepolia Testnet
-npx hardhat run scripts/deploy.js --network sepolia
-```
-
-### Automated Test Coverage Checklist
-The test suite in `blockchain/test/AegisTicket.test.js` covers:
-1. Contract deployment & owner assignment.
-2. Whitelisting and revoking organizer authorization.
-3. Event registration by authorized organizers (and rejection of unauthorized callers).
-4. Ticket minting with exact payment, excess payment rejection, and sold-out capacity enforcement.
-5. **Anti-scalping verification**: Listing at original face value succeeds; listing even 1 wei above face value reverts.
-6. Resale purchase: ETH transfers to seller, NFT transfers to buyer.
-7. **Direct transfer blocking**: Calling standard `transferFrom` reverts with custom error message.
-8. Waitlist reservation: Only designated buyer can purchase before expiration.
-9. Gate entry: Authorized organizer marks ticket as used.
-10. **Duplicate-entry prevention**: Attempting to call `markAsUsed()` a second time reverts.
+### Test Cases
+1. **Access Control**:
+   - `onlyOwner` can authorize and revoke organizers.
+   - Non-owner calling `authorizeOrganizer` reverts.
+   - Unauthorized wallet calling `registerEvent` reverts.
+2. **Event Registration**:
+   - Authorized organizer can register event.
+   - Duplicate `eventId` registration reverts.
+   - Zero capacity or zero price reverts.
+3. **Primary Minting**:
+   - Buyer can mint ticket with exact ETH value.
+   - Underpayment or overpayment reverts.
+   - Minting beyond `maxTickets` reverts with `"Event is sold out"`.
+   - ETH is correctly forwarded to the organizer wallet.
+4. **Transfer Controls (`_update` override)**:
+   - Calling standard `transferFrom()` directly reverts with `"Direct peer-to-peer transfers disabled"`.
+   - Calling standard `safeTransferFrom()` directly reverts.
+   - Minting (`from == address(0)`) succeeds.
+   - Resale transfer via `buyResaleTicket()` succeeds.
+5. **Anti-Scalping Resale Cap**:
+   - Listing at original face value succeeds.
+   - Listing at lower price succeeds.
+   - Listing at even 1 wei above original face value **strictly reverts** with `"Anti-scalping: resale price cannot exceed original face value"`.
+6. **Official Resale Execution**:
+   - Resale buyer receives NFT; seller receives ETH payment.
+   - Seller cannot purchase their own resale ticket.
+   - Resale state is cleared upon completion.
+7. **FIFO Waitlist Reservation**:
+   - Non-reserved buyer attempting to buy during active priority window reverts.
+   - Designated `reservedBuyer` successfully buys during priority window.
+   - Any buyer can purchase after `reservedUntil` timestamp expires.
+8. **Entry Verification & Duplicate Prevention**:
+   - `verifyTicket` returns accurate owner, event, and `isUsed` state.
+   - Authorized organizer calls `markAsUsed` successfully.
+   - Non-organizer calling `markAsUsed` reverts.
+   - Calling `markAsUsed` a second time reverts with `"Ticket already used for entry"`.
+   - Reselling an already-used ticket reverts with `"Cannot resell an already used ticket"`.

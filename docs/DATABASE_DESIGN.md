@@ -12,8 +12,9 @@
 2. [Supabase Integration Rules](#2-supabase-integration-rules)
 3. [Entity-Relationship Diagram](#3-entity-relationship-diagram)
 4. [Detailed Table Specifications](#4-detailed-table-specifications)
-5. [Transaction Consistency & Timeout Schema Design](#5-transaction-consistency--timeout-schema-design)
-6. [Flyway Migration Strategy](#6-flyway-migration-strategy)
+5. [Database & Blockchain Consistency: The 4 Transaction States](#5-database--blockchain-consistency-the-4-transaction-states)
+6. [FIFO Waitlist Queue Design](#6-fifo-waitlist-queue-design)
+7. [Flyway Migration Strategy](#7-flyway-migration-strategy)
 
 ---
 
@@ -28,8 +29,8 @@ One of the most important concepts to understand and defend in a university proj
 | **Ticket Ownership & Authenticity** | Sepolia Smart Contract | **Trustless requirement**. No party (not even the server admin) can fake ticket ownership or alter the record of who owns which NFT. |
 | **Resale Price Ceilings** | Sepolia Smart Contract | **Anti-scalping enforcement**. Hardcoded in the smart contract bytecode so no web2 backend bug or manipulation can bypass the original face-value limit. |
 | **Gate Entry Status (`isUsed`)** | Sepolia Smart Contract | **Duplicate-entry prevention**. An immutable one-way boolean flag prevents the same NFT from ever being scanned twice. |
-| **FIFO Waitlist Queue** | Supabase PostgreSQL | Queue sorting, real-time priority notifications, and queue expiration timers are traditional relational database operations. |
-| **Dynamic QR Validation Secrets** | Spring Boot / PostgreSQL | Cryptographic server secrets used for HMAC validation must remain private off-chain to prevent fraudulent screenshot generation. |
+| **FIFO Waitlist Queue** | Supabase PostgreSQL | Relational queue sorting, real-time status tracking, and queue expiration timers are traditional relational database operations ($O(1)$ lookups without burning gas). |
+| **Dynamic QR Validation Secrets** | Spring Boot / Environment Variables | Cryptographic server secrets used for HMAC validation must remain private off-chain to prevent fraudulent screenshot generation. |
 
 ---
 
@@ -165,8 +166,6 @@ Stores credentials, profile information, and verified Ethereum wallet addresses.
 | `created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Account creation time |
 | `updated_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Last profile update |
 
-**Why `wallet_address` is unique and nullable**: Users can create an account and explore events before linking a wallet. However, once linked via cryptographic signature verification, a wallet can belong to only one account.
-
 ---
 
 ### 4.2 `events` Table
@@ -183,8 +182,8 @@ Stores event metadata, schedules, capacity, and original face-value ticket prici
 | `event_date` | `TIMESTAMP` | `NOT NULL` | Date and time the event starts |
 | `ticket_price` | `NUMERIC(18, 6)`| `NOT NULL` | Original face-value price in ETH |
 | `max_tickets` | `INTEGER` | `NOT NULL` | Maximum capacity / ticket supply |
-| `tickets_sold` | `INTEGER` | `NOT NULL`, `DEFAULT 0` | Current count of confirmed + pending tickets |
-| `blockchain_event_id` | `VARCHAR(66)` | `UNIQUE`, `NULLABLE` | Sepolia transaction hash or bytes32 event ID |
+| `tickets_sold` | `INTEGER` | `NOT NULL`, `DEFAULT 0` | Confirmed tickets sold counter |
+| `blockchain_event_id` | `VARCHAR(66)` | `UNIQUE`, `NULLABLE` | Sepolia transaction hash of on-chain registration |
 | `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'DRAFT'` | `DRAFT`, `ACTIVE`, `SOLD_OUT`, `COMPLETED`, `CANCELLED` |
 | `created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Creation timestamp |
 | `updated_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Last update timestamp |
@@ -204,23 +203,12 @@ Represents tickets issued by the platform, linked directly to ERC-721 token IDs 
 | `owner_id` | `BIGINT` | `FK -> users.id`, `NOT NULL` | Current database-recognized ticket holder |
 | `token_id` | `BIGINT` | `UNIQUE`, `NULLABLE` | ERC-721 NFT Token ID on Sepolia |
 | `transaction_hash` | `VARCHAR(66)` | `NULLABLE` | Sepolia transaction hash that minted the NFT |
-| `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'PENDING'` | `PENDING`, `MINTED`, `RESALE`, `USED`, `EXPIRED`, `CANCELLED` |
+| `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'PENDING'` | `PENDING`, `CONFIRMED`, `FAILED`, `EXPIRED`, `RESALE`, `USED` |
 | `price_paid` | `NUMERIC(18, 6)`| `NOT NULL` | ETH amount paid for primary or resale purchase |
 | `reserved_until` | `TIMESTAMP` | `NULLABLE` | Expiration deadline for pending purchases (10 min lock) |
 | `purchased_at` | `TIMESTAMP` | `NULLABLE` | Confirmation timestamp |
 | `created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Record creation timestamp |
 | `updated_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Record update timestamp |
-
-**Ticket Lifecycle States**:
-```
-[User clicks Buy] -> PENDING (10-min reservation lock)
-   ├── [MetaMask tx confirmed] -> MINTED (token_id linked)
-   │     ├── [Listed for resale] -> RESALE
-   │     │     ├── [Resold] -> MINTED (new owner)
-   │     │     └── [Cancelled] -> MINTED (original owner)
-   │     └── [Scanned at venue] -> USED (final state)
-   └── [MetaMask rejected / 10-min timeout] -> EXPIRED (slot returned to event)
-```
 
 ---
 
@@ -258,25 +246,60 @@ Maintains the strict First-In, First-Out (FIFO) queue for sold-out events.
 | `notified_at` | `TIMESTAMP` | `NULLABLE` | When ticket was offered |
 | `expires_at` | `TIMESTAMP` | `NULLABLE` | Deadline (e.g. 15 minutes) to complete purchase |
 
-**Unique Constraint**: `(event_id, user_id)` prevents a user from occupying multiple slots in the same event waitlist.
+---
+
+## 5. Database & Blockchain Consistency: The 4 Transaction States
+
+> **Fundamental Principle**: A database transaction cannot roll back an already-confirmed blockchain transaction.
+> Therefore, ticket purchase flows must be modeled as an explicit state machine:
+
+```
+[User clicks Buy] -> PENDING (10-min reservation lock)
+   ├── [Web3j verifies tx receipt: status == 1] -> CONFIRMED (token_id linked)
+   │     ├── [Listed for resale] -> RESALE
+   │     │     ├── [Resold via contract] -> CONFIRMED (new owner)
+   │     │     └── [Resale cancelled] -> CONFIRMED (original owner)
+   │     └── [Scanned at venue] -> USED (final state)
+   ├── [User rejects MetaMask or tx reverts on-chain] -> FAILED (quota released)
+   └── [10-minute lock expires with no tx confirmation] -> EXPIRED (quota released)
+```
+
+### The 4 Explicit Purchasing States
+
+1. **`PENDING`**:
+   - The user clicked "Buy Ticket".
+   - A row is inserted in `tickets` with `status = 'PENDING'` and `reserved_until = NOW() + INTERVAL '10 minutes'`.
+   - The ticket quota is temporarily locked so other users cannot purchase the same seat.
+2. **`CONFIRMED`**:
+   - **Never set merely because a user claims they sent a transaction.**
+   - Set **only** after Web3j connects to Sepolia, retrieves the transaction receipt, verifies `status == 0x1`, and parses the emitted `TicketMinted` event to extract the confirmed `tokenId`.
+3. **`FAILED`**:
+   - The user explicitly clicked "Reject" in MetaMask, or the transaction was mined with `status == 0x0` (EVM revert).
+   - The ticket record status is set to `FAILED` and the seat quota is immediately unlocked.
+4. **`EXPIRED`**:
+   - The user abandoned checkout or closed their browser without submitting a transaction.
+   - The background reconciliation worker (`TicketReconciliationService`) sweeps rows where `status = 'PENDING' AND reserved_until < NOW()`, setting them to `EXPIRED` and releasing the reserved quota back to the event.
 
 ---
 
-## 5. Transaction Consistency & Timeout Schema Design
+## 6. FIFO Waitlist Queue Design
 
-To guarantee that the Supabase PostgreSQL database never gets out of sync with Ethereum Sepolia:
-1. **The `reserved_until` Column in `tickets`**: When a buyer initiates a checkout, a ticket row is inserted with `status = 'PENDING'` and `reserved_until = NOW() + INTERVAL '10 minutes'`.
-2. **Reconciliation Job**: Spring Boot runs a background cron:
-   ```sql
-   -- Find all expired pending reservations
-   SELECT * FROM tickets 
-   WHERE status = 'PENDING' AND reserved_until < NOW();
-   ```
-   If a matching transaction on Sepolia is NOT found, the ticket row is marked `EXPIRED`, releasing the slot so another fan can purchase.
+### 6.1 Database-Driven FIFO Queue
+To prevent expensive on-chain loops, PostgreSQL handles the queue management:
+- Enqueue: User joins waitlist $\to$ inserted with `position = COALESCE(MAX(position), 0) + 1`.
+- Peek Next Eligible Buyer:
+  ```sql
+  SELECT * FROM waitlist_entries
+  WHERE event_id = :eventId AND status = 'WAITING'
+  ORDER BY position ASC
+  LIMIT 1;
+  ```
+- Priority Window: When a resale ticket is listed, the backend calls the smart contract setting `reservedBuyer` to this user's wallet address and `reservedUntil = NOW() + 15 minutes`.
+- Dequeue: When the user purchases the ticket, their waitlist status updates to `PURCHASED`. If the window expires, their status updates to `EXPIRED` and the next user in line is notified.
 
 ---
 
-## 6. Flyway Migration Strategy
+## 7. Flyway Migration Strategy
 
 All database schemas are managed as sequential SQL migration scripts inside `backend/src/main/resources/db/migration/`:
 
