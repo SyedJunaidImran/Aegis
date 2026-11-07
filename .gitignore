@@ -40,3 +40,4 @@ blockchain/typechain-types/
 # ──────────────── Test & Coverage ────────────────
 coverage/
 *.lcov
+
