@@ -1,0 +1,42 @@
+# ──────────────── General ────────────────
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# ──────────────── IDE ────────────────
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+
+# ──────────────── Environment Variables ────────────────
+.env
+.env.local
+.env.*.local
+
+# ──────────────── Backend (Spring Boot / Maven) ────────────────
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+!backend/.mvn/wrapper/maven-wrapper.properties
+backend/*.jar
+backend/*.war
+
+# ──────────────── Frontend (React / Vite / Node) ────────────────
+frontend/node_modules/
+frontend/dist/
+frontend/.cache/
+
+# ──────────────── Blockchain (Hardhat) ────────────────
+blockchain/node_modules/
+blockchain/artifacts/
+blockchain/cache/
+blockchain/typechain-types/
+
+# ──────────────── Test & Coverage ────────────────
+coverage/
+*.lcov
