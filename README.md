@@ -1,68 +1,218 @@
-# AEGIS — Blockchain-Powered Anti-Scalping Event Ticketing & Fair Resale Platform
+<h1 align="center">AEGIS</h1>
 
-![Java](https://img.shields.io/badge/Java-21%20LTS-007396?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.4-6DB33F?logo=springboot&logoColor=white)
-![React](https://img.shields.io/badge/React-JavaScript-61DAFB?logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?logo=postgresql&logoColor=white)
-![Solidity](https://img.shields.io/badge/Solidity-ERC--721-363636?logo=solidity&logoColor=white)
-![Ethereum](https://img.shields.io/badge/Network-Ethereum%20Sepolia-627EEA?logo=ethereum&logoColor=white)
+<h3 align="center">Blockchain-Powered Anti-Scalping Event Ticketing & Fair Resale Platform</h3>
 
-AEGIS is a full-stack, hybrid Web3 event ticketing platform designed to prevent ticket scalping, eliminate static barcode duplication, and enforce fair secondary-market resale using Ethereum ERC-721 smart contracts, a modular Spring Boot backend, managed PostgreSQL (Supabase), and dynamic rotating QR passes.
+<p align="center">
+  <img src="https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21" />
+  <img src="https://img.shields.io/badge/Spring_Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot" />
+  <img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Solidity-363636?style=for-the-badge&logo=solidity&logoColor=white" alt="Solidity" />
+  <img src="https://img.shields.io/badge/Ethereum-3C3C3D?style=for-the-badge&logo=ethereum&logoColor=white" alt="Ethereum" />
+  <img src="https://img.shields.io/badge/Hardhat-FFF100?style=for-the-badge&logo=ethereum&logoColor=black" alt="Hardhat" />
+</p>
 
-## Table of Contents
+<p align="center">
+  <a href="#overview">Overview</a> •
+  <a href="#application-preview">Screenshots</a> •
+  <a href="#key-features">Features</a> •
+  <a href="#system-architecture">Architecture</a> •
+  <a href="#getting-started">Installation</a> •
+  <a href="#testing">Testing</a>
+</p>
 
-1. [Project Overview](#project-overview)
-2. [Problem Statement](#problem-statement)
-3. [Key Features](#key-features)
-4. [Technology Stack](#technology-stack)
-5. [System Architecture](#system-architecture)
-6. [On-Chain vs. Off-Chain Responsibilities](#on-chain-vs-off-chain-responsibilities)
-7. [Smart Contract Architecture](#smart-contract-architecture)
-8. [Core Workflows](#core-workflows)
-9. [Security Architecture](#security-architecture)
-10. [Project Structure](#project-structure)
-11. [Prerequisites & Installation](#prerequisites--installation)
-12. [Environment Configuration](#environment-configuration)
-13. [Running the Platform](#running-the-platform)
-14. [Existing Sepolia Integration](#existing-sepolia-integration)
-15. [Automated Testing](#automated-testing)
-16. [Current Limitations & Future Enhancements](#current-limitations--future-enhancements)
-
----
-
-## Project Overview
-
-AEGIS combines **on-chain ownership and rule enforcement** (`AegisTicket.sol`, OpenZeppelin ERC-721 on Ethereum Sepolia) with an **off-chain modular Spring Boot monolith** and **PostgreSQL (Supabase)** for event discovery, authentication, FIFO queue coordination, and dynamic QR admission verification.
-
-- **Direct P2P transfers are restricted on-chain** — secondary sales must flow through the official resale contract path.
-- **Resale prices are capped on-chain and in the backend** at or below original face value.
-- **Sold-out resale inventory follows a FIFO waitlist** with timed buyer exclusivity enforced by both PostgreSQL and the smart contract.
-- **Venue entry uses rotating 30-second HMAC-SHA256 QR codes** with single-use nonces and atomic on-chain `markAsUsed`.
+<p align="center">
+  <a href="https://sepolia.etherscan.io/address/0x002B6Bf069900AD34CE4bC7Cdc05bb4CBafc981b">
+    <img src="https://img.shields.io/badge/View_Smart_Contract-Etherscan-627EEA?style=flat-square&logo=ethereum&logoColor=white" alt="View Smart Contract on Etherscan" />
+  </a>
+  <img src="https://img.shields.io/badge/Network-Sepolia-845EF7?style=flat-square" alt="Sepolia Network" />
+  <img src="https://img.shields.io/badge/Token_Standard-ERC--721-blue?style=flat-square" alt="ERC-721 Token Standard" />
+  <img src="https://img.shields.io/badge/Tests_Passed-249-success?style=flat-square" alt="249 Tests Passed" />
+</p>
 
 ---
 
-## Problem Statement
+<p align="center">
+  <a href="docs/screenshots/landing-page.png">
+    <img src="docs/screenshots/landing-page.png" alt="AEGIS Landing Page — Anti-Scalping ERC-721 Event Ticketing Platform" width="100%" />
+  </a>
+</p>
 
-Conventional centralized ticketing systems face four systemic problems:
+## Overview
 
-- **Predatory Scalping & Markups:** Secondary markets allow tickets to be resold at arbitrary prices far above face value.
-- **Unrestricted Peer-to-Peer Transfers:** Naive NFT ticketing implementations allow holders to sell off-chain for inflated prices and call standard ERC-721 `transferFrom`.
-- **Static Barcode Cloning:** Static PDF/image QR codes can be screenshotted and sold to multiple buyers; only the first scan enters.
-- **Unfair Resale Access:** Sold-out events lack deterministic, auditable priority queues when tickets re-enter circulation.
+AEGIS is a full-stack blockchain-powered event ticketing platform designed to combat ticket scalping, unauthorized resale, counterfeit tickets and duplicate event entry.
+
+Every ticket is represented as a unique **ERC-721 NFT** on Ethereum, providing independently verifiable ownership. Smart contracts enforce resale price restrictions and buyer reservations, while a Spring Boot backend manages authentication, event management, FIFO waitlisting and dynamic QR-based admission.
+
+AEGIS combines blockchain-based ownership verification with conventional backend engineering to deliver a fair and transparent ticketing experience.
+
+> **The core idea:** A ticket purchased for 0.0001 ETH cannot be listed for resale through AEGIS at even 1 wei above its original face value.
+
+### Project Highlights
+
+| | |
+|---|---|
+| **Architecture** | Full-stack hybrid Web3 application |
+| **Backend** | Java 21 and Spring Boot |
+| **Frontend** | React, Vite and Tailwind CSS |
+| **Blockchain** | Ethereum Sepolia |
+| **Token Standard** | ERC-721 |
+| **Database** | PostgreSQL via Supabase |
+| **Automated Tests** | 249 passed |
+| **ABI Compatibility** | 33/33 entries verified |
+
+---
+
+## Application Preview
+
+<p align="center">
+  <em>Screenshots captured from an isolated local demo environment using simulated fixtures, placeholder wallet addresses, and a non-usable placeholder QR code.</em>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <h4>Event Marketplace</h4>
+      <a href="docs/screenshots/event-marketplace.png">
+        <img src="docs/screenshots/event-marketplace.png" alt="AEGIS Event Marketplace showing categorized events with on-chain ticket availability and ETH prices" width="100%" />
+      </a>
+    </td>
+    <td align="center" width="50%">
+      <h4>Event Details &amp; Booking</h4>
+      <a href="docs/screenshots/event-details.png">
+        <img src="docs/screenshots/event-details.png" alt="AEGIS Event Details page with ERC-721 booking panel and anti-scalping guarantees" width="100%" />
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <h4>Organizer Dashboard</h4>
+      <a href="docs/screenshots/organizer-dashboard.png">
+        <img src="docs/screenshots/organizer-dashboard.png" alt="AEGIS Organizer Dashboard displaying event metrics, sales trajectory chart, and event table" width="100%" />
+      </a>
+    </td>
+    <td align="center" width="50%">
+      <h4>My Tickets &amp; NFT Ownership</h4>
+      <a href="docs/screenshots/my-tickets.png">
+        <img src="docs/screenshots/my-tickets.png" alt="AEGIS My Tickets vault showing confirmed and resale-listed ERC-721 passes" width="100%" />
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <h4>Official Resale Marketplace</h4>
+      <a href="docs/screenshots/resale-marketplace.png">
+        <img src="docs/screenshots/resale-marketplace.png" alt="AEGIS Official Resale Marketplace enforcing face-value price caps and waitlist reservations" width="100%" />
+      </a>
+    </td>
+    <td align="center" width="50%">
+      <h4>FIFO Waitlist</h4>
+      <a href="docs/screenshots/fifo-waitlist.png">
+        <img src="docs/screenshots/fifo-waitlist.png" alt="AEGIS FIFO Waitlist showing active queue position #1 OFFERED and position #3 WAITING" width="100%" />
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <h4>Dynamic QR Ticket <em>(Non-Usable Demo)</em></h4>
+      <a href="docs/screenshots/dynamic-qr.png">
+        <img src="docs/screenshots/dynamic-qr.png" alt="AEGIS Dynamic Admission Pass modal displaying a simulated non-usable rotating QR code and 30-second countdown" width="100%" />
+      </a>
+    </td>
+    <td align="center" width="50%">
+      <h4>Gate Verification Scanner</h4>
+      <a href="docs/screenshots/gate-scanner.png">
+        <img src="docs/screenshots/gate-scanner.png" alt="AEGIS Gate Scanner showing camera viewfinder and simulated Entry Verified admission result" width="100%" />
+      </a>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Additional Screenshot — MetaMask Wallet Integration</strong></summary>
+
+<p align="center">
+  <h4>Cryptographic Identity &amp; MetaMask Wallet Link</h4>
+  <a href="docs/screenshots/wallet-integration.png">
+    <img src="docs/screenshots/wallet-integration.png" alt="AEGIS Cryptographic Identity and MetaMask Wallet Link showing a verified simulated wallet bound on Sepolia" width="80%" />
+  </a>
+</p>
+
+</details>
+
+---
+
+## The Problem
+
+Traditional event ticketing platforms face several challenges, particularly during high-demand events.
+
+| Problem | AEGIS Solution |
+|---|---|
+| Ticket scalping and inflated resale prices | Smart-contract-enforced resale price ceiling |
+| Counterfeit tickets | Verifiable ERC-721 NFT ownership |
+| Unauthorized ticket transfers | Restricted peer-to-peer transfers |
+| Unfair access to resale tickets | FIFO waitlist with timed reservations |
+| Duplicate ticket entry | Atomic on-chain ticket consumption |
+| Copied or reused QR codes | Dynamic QR codes with single-use nonces |
+| Limited ownership transparency | Publicly verifiable blockchain records |
 
 ---
 
 ## Key Features
 
-- **Dual-Layer Authentication & MetaMask Integration:** Email/password registration and login (`BCrypt`), stateless JWT Bearer authentication, role-based access control (`ROLE_USER`, `ROLE_ORGANIZER`, `ROLE_ADMIN`), and **EIP-191 MetaMask wallet linking** via single-use expiring challenges (`wallet_challenges`).
-- **Event Management:** Organizer event creation, update, cancellation, pagination, and on-chain registration verification (`EventRegistered` log parsing via Web3j).
-- **ERC-721 NFT Ticketing:** Client-side MetaMask `mintTicket(eventId)` transaction verified server-side via Web3j receipt and event-log decoding (`TicketMinted`) before transactional DB synchronization.
-- **Smart-Contract-Enforced Anti-Scalping:** Direct ERC-721 peer-to-peer transfers (`transferFrom`, `safeTransferFrom`) are blocked in `_update`; official resale enforces `price <= originalTicketPrice` both on-chain and in the backend.
-- **FIFO Waitlist & Fair Resale:** Eligibility guard requiring events to be sold out before joining; atomic queue positioning; lazy just-in-time expiry evaluation calling relayer-authorized `updateResaleReservation` to reassign to the next waiting buyer or clear to public resale when the queue is exhausted.
-- **Dynamic QR Verification & Replay Protection:** 32-byte `SecureRandom` nonce, HMAC-SHA256 signature verified in constant time (`MessageDigest.isEqual`), 30-second TTL, single-use `used_nonces` replay protection (with scheduled cleanup via `NonceCleanupService`), organizer/event authorization, and on-chain `markAsUsed` execution via dedicated backend relayer.
-- **Frontend SPA:** Event dashboard, event details, organizer dashboard, My Tickets with rotating QR pass modal, resale marketplace, waitlist tracker, MetaMask wallet card, and camera-based gate scanner (`GateScanner.jsx`).
+### Event Management
+
+- Organizer dashboard for creating and managing events.
+- Blockchain-based event registration.
+- Ticket capacity and pricing management.
+- Event discovery and availability tracking.
+- Role-based organizer authorization.
+
+### NFT-Based Ticketing
+
+- Unique ERC-721 NFT for every purchased ticket.
+- MetaMask wallet integration.
+- Blockchain-based ownership verification.
+- Smart contract enforcement of ticket supply.
+- Transaction receipt and event-log verification.
+- Synchronization between Ethereum and PostgreSQL.
+
+### Anti-Scalping Mechanism
+
+- Resale prices capped at the original ticket price.
+- Independent validation at backend and smart contract levels.
+- Restricted direct ERC-721 transfers.
+- Official resale marketplace for controlled ownership transfers.
+- Prevention of resale for used tickets.
+
+### FIFO Waitlist
+
+- Waitlist eligibility restricted to sold-out events.
+- Sequential queue position allocation.
+- Database locking for concurrent waitlist requests.
+- Time-bound reservations for eligible buyers.
+- On-chain reservation enforcement.
+- Reservation expiry and reassignment.
+- Rejoining customers move to the end of the queue.
+
+### Dynamic QR & Gate Verification
+
+- Time-bound QR passes with a default 30-second validity period.
+- HMAC-SHA256 payload signing.
+- Cryptographically random single-use nonces.
+- Replay and duplicate-scan protection.
+- Camera-based gate scanner.
+- Event-specific organizer authorization.
+- On-chain ticket usage verification.
+
+### Authentication & Authorization
+
+- JWT-based authentication.
+- BCrypt password hashing.
+- Role-Based Access Control (RBAC).
+- MetaMask wallet ownership verification.
+- EIP-191 signed-message authentication challenges.
+- Expiring, single-use wallet verification challenges.
 
 ---
 
@@ -70,133 +220,258 @@ Conventional centralized ticketing systems face four systemic problems:
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18 (JavaScript), Vite 5.4, Tailwind CSS 3.4, `ethers.js` v6, MetaMask (EIP-1193), `qrcode`, `html5-qrcode` |
-| **Backend** | Java 21 LTS, Spring Boot 3.3.4 (modular monolith), Spring Security, JWT (`JJWT`), BCrypt, Spring Data JPA, HikariCP |
-| **Database** | PostgreSQL (managed via **Supabase** for DB hosting), Flyway migrations (`V1`–`V8`) |
-| **Blockchain** | Solidity (`^0.8.24`), OpenZeppelin ERC-721 (`Ownable`), Hardhat 2.30, Ethereum **Sepolia** testnet (Chain ID `11155111`) |
-| **Web3 Bridge** | `Web3j` (backend receipt verification, state reads, relayer tx signing), `ethers.js` v6 (frontend wallet tx signing) |
+| **Frontend** | React 18, JavaScript, Vite, Tailwind CSS |
+| **Backend** | Java 21, Spring Boot 3, Spring Security |
+| **Database** | PostgreSQL, Supabase, Spring Data JPA, Hibernate |
+| **Database Migration** | Flyway |
+| **Blockchain** | Ethereum Sepolia, Solidity |
+| **Smart Contracts** | OpenZeppelin, ERC-721 |
+| **Web3 Integration** | ethers.js, Web3j, MetaMask |
+| **Authentication** | JWT, BCrypt, EIP-191 |
+| **QR Verification** | HMAC-SHA256, QRCode, Html5Qrcode |
+| **Testing** | JUnit 5, Mockito, Spring Boot Test, Hardhat |
+| **Build Tools** | Maven, npm, Vite, Hardhat |
 
 ---
 
 ## System Architecture
 
+AEGIS follows a hybrid architecture that combines a modular Spring Boot backend with Ethereum smart contracts.
+
 ```mermaid
-flowchart TB
-    subgraph Client["Client Layer — React SPA (JavaScript + Vite + Tailwind CSS)"]
-        UI["Customer & Organizer Views<br/>EventDashboard / MyTickets / ResaleMarketplace / WaitlistView / GateScanner"]
-        MM["MetaMask Wallet<br/>(EIP-1193 / EIP-191 + ethers.js)"]
-    end
+flowchart TD
+    U["Customer"] --> UI
+    O["Organizer"] --> UI
+    A["Administrator"] --> UI
 
-    subgraph Backend["Application Layer — Spring Boot Modular Monolith (Java 21)"]
-        SEC["Auth & Security<br/>JWT + BCrypt + RBAC + EIP-191"]
-        EVT["Event & Ticket Services<br/>Inventory & Purchase Sync"]
-        RSL["Resale & Waitlist Services<br/>Price Cap + FIFO + Expiry"]
-        QRS["Verification Services<br/>HMAC-SHA256 QR + Nonce Guard"]
-        BC["BlockchainService (Web3j)<br/>Receipt Logs + State Reads + Relayer"]
-    end
+    UI["React Frontend"]
+    UI -->|"REST API / JWT"| API
+    UI -->|"ethers.js"| MM["MetaMask"]
 
-    subgraph DB["Persistence Layer — PostgreSQL (Supabase)"]
-        PG[("Flyway Schema V1–V8<br/>users, events, tickets,<br/>resale_listings, waitlist_entries,<br/>used_nonces, wallet_challenges")]
-    end
+    API["Spring Boot Backend"]
 
-    subgraph Chain["Blockchain Layer — Ethereum Sepolia (Chain ID: 11155111)"]
-        SC["AegisTicket.sol<br/>(OpenZeppelin ERC-721)<br/>Mint / Resale / Reservation / markAsUsed"]
-    end
+    API --> AUTH["Authentication"]
+    API --> EVENT["Event Management"]
+    API --> TICKET["Ticket Management"]
+    API --> RESALE["Resale and Waitlist"]
+    API --> QR["QR Verification"]
 
-    UI <-->|"HTTPS REST + JWT Bearer"| SEC
-    UI <-->|"HTTPS REST + JWT Bearer"| EVT
-    UI <-->|"HTTPS REST + JWT Bearer"| RSL
-    UI <-->|"HTTPS REST + JWT Bearer"| QRS
-    UI <-->|"Sign tx & EIP-191 msg"| MM
-    MM <-->|"JSON-RPC (Sepolia)"| SC
+    AUTH --> DB
+    EVENT --> DB
+    TICKET --> DB
+    RESALE --> DB
+    QR --> DB
 
-    EVT --> BC
-    RSL --> BC
-    QRS --> BC
-    SEC & EVT & RSL & QRS <-->|"JDBC / SSL (JPA)"| PG
-    BC <-->|"Web3j HTTP JSON-RPC"| SC
+    DB[("PostgreSQL / Supabase")]
+
+    API -->|"Web3j"| ETH
+    MM -->|"Signed Transactions"| ETH
+
+    ETH["Ethereum Sepolia"]
+    ETH --> SC["AegisTicket.sol"]
 ```
 
----
+### On-Chain vs Off-Chain Responsibilities
 
-## On-Chain vs. Off-Chain Responsibilities
+AEGIS separates blockchain operations from application-level data management to reduce unnecessary blockchain transactions and gas consumption.
 
-| Responsibility | On-Chain (`AegisTicket.sol`) | Off-Chain (Spring Boot + PostgreSQL) |
-|---|---|---|
-| Account Auth & Roles | Authorized organizer, gate operator, and relayer addresses | Email/password, BCrypt, JWT, `ROLE_USER` / `ROLE_ORGANIZER` / `ROLE_ADMIN`, EIP-191 challenge verification |
-| Event Catalog & Metadata | `eventId`, `maxTickets`, `ticketPrice`, `organizer`, sold count | Title, description, venue, event date, artwork metadata, filtering, pagination |
-| Ticket Ownership | ERC-721 `ownerOf(tokenId)` source of truth | Synchronized `tickets` table for fast querying (`GET /api/v1/tickets/me`) |
-| Primary Minting | Exact ETH payment & supply cap (`mintTicket`) | `verifyTicketMint` receipt/log validation, replay check, DB sync |
-| Resale & Price Ceiling | Transfer lock, price ceiling, payment settlement (`buyResaleTicket`) | Listing records, seller checks, ceiling pre-validation, receipt sync |
-| FIFO Waitlist Queue | Single active `reservedBuyer` & `reservedUntil` timestamp enforcement | Full FIFO queue ordering (`waitlist_entries`), eligibility guards, leave/rejoin tail logic |
-| Gate Admission | Atomic `isUsed` state (`markAsUsed`) preventing duplicate use | Dynamic 30s HMAC-SHA256 QR, `used_nonces` replay check, organizer-to-event authorization |
-
----
-
-## Smart Contract Architecture
-
-Compiled artifact verified against `frontend/src/utils/contractAbi.js` via `npm run verify:abi` (33/33 functions and events matching signatures, types, indexed fields, and state mutability):
-
-| Function | Purpose |
+| On-Chain — Ethereum | Off-Chain — PostgreSQL |
 |---|---|
-| `authorizeOrganizer(address)` / `revokeOrganizer(address)` | Owner-controlled organizer allowlist |
-| `setAuthorizedRelayer(address, bool)` | Owner-controlled backend relayer allowlist |
-| `setGateOperator(uint256, address, bool)` | Per-event gate operator authorization |
-| `registerEvent(uint256, uint256, uint256)` | Registers event ID, max capacity, and face-value price |
-| `mintTicket(uint256)` | Payable primary ERC-721 mint enforcing exact price and supply cap |
-| `listForResale(uint256, uint256, address, uint256)` | Lists ticket with optional waitlist buyer reservation |
-| `cancelResaleListing(uint256)` | Cancels an active listing |
-| `updateResaleReservation(uint256, address, uint256)` | Relayer/owner reassignment or clearing after reservation expiry |
-| `buyResaleTicket(uint256)` | Payable resale execution enforcing reservation exclusivity & payment |
-| `verifyTicket(uint256)` | Public view returning `(owner, eventId, ticketPrice, isUsed, isListedForResale)` |
-| `markAsUsed(uint256)` | Marks ticket consumed for entry; reverts on duplicate/nonexistent/burned |
-| `cancelTicket(uint256)` | Cancels and burns an unused ticket |
-
-**Key Emitted Events:** `EventRegistered`, `TicketMinted`, `TicketListedForResale`, `ResaleListingCancelled`, `ResaleReservationUpdated`, `TicketResold`, `TicketUsed`, `TicketCancelled(tokenId, eventId, owner)`, `OrganizerAuthorized`, `OrganizerRevoked`, `GateOperatorSet`, `RelayerSet(relayer, authorized)`, `Transfer`.
+| NFT ownership | User accounts and profiles |
+| Ticket minting | Event descriptions and metadata |
+| Ticket supply enforcement | Authentication and authorization |
+| Resale price restrictions | FIFO queue ordering |
+| Buyer reservation enforcement | Resale listing records |
+| Ticket transfer restrictions | QR nonce management |
+| Ticket usage status | Application data synchronization |
+| Transaction history | Dashboard and marketplace queries |
 
 ---
 
-## Core Workflows
+## How It Works
 
-### 1. NFT Ticket Purchase Workflow
-1. User authenticates with JWT and links a MetaMask wallet via EIP-191 challenge (`POST /api/v1/auth/wallet/challenge` → `verify`).
-2. User calls `mintTicket(eventId)` on Sepolia via MetaMask sending the exact ticket price in wei.
-3. Frontend submits the transaction hash to `POST /api/v1/events/{eventId}/tickets/purchase`.
-4. Backend `BlockchainService.verifyTicketMint` checks receipt status, contract address, `TicketMinted` event log, buyer wallet, and replay protection.
-5. Within a `@Transactional` boundary, PostgreSQL records the ticket (`CONFIRMED`) and increments `tickets_sold`.
+### 1. NFT Ticket Purchase
 
-### 2. Anti-Scalping & Fair Resale Mechanism
-- Direct ERC-721 peer-to-peer transfers (`transferFrom` / `safeTransferFrom`) are blocked on-chain.
-- Resale listings (`POST /api/v1/tickets/{ticketId}/resale` + `listForResale`) enforce `resalePrice <= originalFaceValue` on both backend and smart contract.
-- Purchases flow through `buyResaleTicket(tokenId)`, clearing listing state before transferring the NFT and paying the seller to prevent reentrancy exploitation.
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant F as React
+    participant M as MetaMask
+    participant S as Smart Contract
+    participant B as Spring Boot
+    participant D as PostgreSQL
 
-### 3. FIFO Waitlist & Reservation Mechanism
-- Customers can join an event's waitlist (`POST /api/v1/events/{eventId}/waitlist`) only when the event is sold out (`ticketsSold >= maxTickets`).
-- Queue positions are assigned sequentially under pessimistic event locking; leaving and rejoining places the user at the tail of the queue.
-- When a resale listing is created or an existing reservation expires, the earliest eligible `WAITING` buyer is assigned `OFFERED` status with a timed exclusivity window.
-- On-chain, expired non-zero reservations **revert all purchases** until the authorized relayer/owner calls `updateResaleReservation` to reassign to the next buyer or clear to `address(0)` (public resale).
-- If the relayer call fails, the listing remains safely `RESERVED` and is never exposed publicly prematurely.
+    C->>F: Select event and buy ticket
+    F->>M: Request transaction approval
+    M->>S: mintTicket(eventId)
+    S->>S: Validate payment and availability
+    S-->>M: Mint NFT and emit TicketMinted
+    M-->>F: Transaction hash
+    F->>B: Submit transaction hash
+    B->>S: Verify receipt and event logs
+    S-->>B: Return transaction details
+    B->>D: Save confirmed ticket
+    B-->>F: Purchase confirmed
+    F-->>C: Display NFT in My Tickets
+```
 
-### 4. Dynamic QR Verification & Replay Protection
-- Ticket owner requests `POST /api/v1/tickets/{ticketId}/qr`. Backend checks ticket ownership, `CONFIRMED` status, on-chain `isUsed`, and on-chain `ownerOf(tokenId)` before issuing a JSON payload containing `{ ticketId, eventId, nonce, issuedAt, expiresAt, signature }`.
-- Nonce is 32 random bytes (`SecureRandom`, 64-char hex); TTL defaults to **30 seconds**.
-- Gate staff (`ROLE_ORGANIZER` for own events or `ROLE_ADMIN`) submit scans to `POST /api/v1/entry/verify`.
-- Backend verifies HMAC-SHA256 in constant time (`MessageDigest.isEqual`), checks expiry, atomically inserts the nonce into `used_nonces` (preventing sequential and concurrent replay), calls relayer `markAsUsed(tokenId)`, and updates DB status to `USED` (rolling back if the relayer call fails).
+The backend verifies the transaction receipt, contract address, buyer wallet and emitted blockchain events before confirming the purchase in PostgreSQL.
+
+### 2. Anti-Scalping & Official Resale
+
+Consider a ticket purchased for **0.0001 ETH**.
+
+| Resale Price | Result |
+|---|---|
+| 0.00005 ETH | ✅ Allowed |
+| 0.00008 ETH | ✅ Allowed |
+| 0.0001 ETH | ✅ Allowed |
+| 0.000100000000000001 ETH | ❌ Rejected |
+| 0.0002 ETH | ❌ Rejected |
+| 0 ETH | ❌ Rejected |
+
+The following rule is enforced by both the backend and smart contract.
+
+```text
+0 < Resale Price ≤ Original Ticket Price
+```
+
+Direct peer-to-peer NFT transfers are restricted, requiring ownership transfers to follow the official resale mechanism.
+
+The price ceiling applies to payments processed through the contract. External side payments remain outside its visibility.
+
+### 3. FIFO Waitlist & Fair Resale
+
+When an event sells out, interested customers can join a First In, First Out waiting list.
+
+```mermaid
+flowchart TD
+    A["Event Sold Out"] --> B["Customers Join Waitlist"]
+    B --> C["Assign FIFO Queue Positions"]
+    C --> D["Ticket Listed for Resale"]
+    D --> E["Reserve for First Eligible Buyer"]
+    E --> F{"Purchased Before Expiry?"}
+
+    F -->|Yes| G["Transfer NFT Ownership"]
+    F -->|No| H["Reservation Expires"]
+
+    H --> I{"Another Eligible Buyer?"}
+    I -->|Yes| J["Reassign Reservation"]
+    J --> E
+    I -->|No| K["Clear Reservation"]
+    K --> L["Public Resale"]
+```
+
+#### Example
+
+| Customer | Queue Position | Initial Status |
+|---|---:|---|
+| Customer A | 1 | OFFERED |
+| Customer B | 2 | WAITING |
+| Customer C | 3 | WAITING |
+
+Customer A receives the first opportunity to purchase the available ticket.
+
+If the reservation expires, the next eligible customer receives the offer after an authorized on-chain reassignment.
+
+Until reassignment or clearing succeeds, the expired reservation remains locked against public purchases.
+
+**PostgreSQL determines who comes next. The smart contract enforces who can purchase.**
+
+Reservation processing is triggered by relevant marketplace and purchase requests.
+
+### 4. Dynamic QR & Gate Admission
+
+```mermaid
+flowchart TD
+    A["Ticket Owner Requests QR"] --> B["Verify NFT Ownership"]
+    B --> C["Generate Random Nonce"]
+    C --> D["Sign QR Payload with HMAC-SHA256"]
+    D --> E["Display Dynamic QR"]
+    E --> F["Organizer Scans QR"]
+    F --> G{"Valid Signature and Timestamp?"}
+
+    G -->|No| H["Reject Entry"]
+    G -->|Yes| I{"Unused Nonce and Eligible Ticket?"}
+
+    I -->|No| H
+    I -->|Yes| J["Record Entry On-Chain"]
+
+    J --> K{"Transaction Confirmed?"}
+    K -->|Yes| L["Mark Ticket USED"]
+    L --> M["Grant Admission"]
+    K -->|No| N["Rollback and Reject Admission"]
+```
+
+Each generated QR payload contains:
+
+- Ticket ID
+- Event ID
+- Random nonce
+- Issued timestamp
+- Expiration timestamp
+- HMAC-SHA256 signature
+
+The combination of short-lived QR codes, nonce validation and on-chain ticket consumption protects against repeated admission attempts.
 
 ---
 
-## Security Architecture
+## Smart Contract
 
-- **Password & Session Security:** BCrypt hashing, stateless HMAC-signed JWTs, role- and event-scoped authorization.
-- **No Hardcoded Runtime Secrets:**
-  - `QrService` requires `QR_SECRET_KEY` (`aegis.qr.secret`, minimum 32 bytes) with startup and runtime validation and no hardcoded fallback.
-  - `DemoEventSeeder` is disabled by default (`matchIfMissing = false`). When explicitly enabled and no organizer account exists yet, `AEGIS_DEMO_ORGANIZER_PASSWORD` (minimum 12 characters) is required; existing organizer accounts are never modified or reset.
-  - `BlockchainConfig` sanitizes RPC URLs before logging so only host (and optional port) appears in logs — API keys in paths/queries and URL credentials are never logged.
-  - `SupabaseVerifier` requires explicit `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` configuration via environment variables or arguments, with no hardcoded host or project-reference defaults and redacted output.
-- **Wallet Proof-of-Control:** EIP-191 `personal_sign` with expiring single-use DB-backed nonces (`wallet_challenges`).
-- **Cryptographic QR Integrity:** HMAC-SHA256, constant-time comparison, 30s TTL, DB unique-key replay guard (`used_nonces`), and scheduled expired-nonce cleanup.
-- **Database Integrity:** Flyway schema validation (`ddl-auto: validate`), unique constraints (`token_id`, `wallet_address`, `(event_id, user_id)`, `used_nonces.nonce`), `NUMERIC(78, 0)` wei precision, and pessimistic write locks for inventory/queue operations.
-- **Frontend Bundle Hygiene:** Only public `VITE_API_URL` and `VITE_CONTRACT_ADDRESS` values are referenced in `frontend/src/`; no private keys or secrets are exposed to the browser bundle.
+The core blockchain functionality is implemented in [AegisTicket.sol](blockchain/contracts/AegisTicket.sol) using Solidity and OpenZeppelin ERC-721.
+
+### Contract Functions
+
+| Function | Responsibility |
+|---|---|
+| `authorizeOrganizer()` | Authorize an organizer wallet |
+| `registerEvent()` | Register event capacity and ticket price |
+| `mintTicket()` | Mint an NFT ticket |
+| `listForResale()` | Create an official resale listing |
+| `buyResaleTicket()` | Execute an authorized resale purchase |
+| `cancelResaleListing()` | Remove an existing listing |
+| `updateResaleReservation()` | Reassign or clear expired reservations |
+| `verifyTicket()` | Retrieve ticket information |
+| `markAsUsed()` | Record successful event admission |
+| `cancelTicket()` | Cancel and burn an eligible ticket |
+
+### Blockchain Deployment
+
+| Property | Details |
+|---|---|
+| Network | Ethereum Sepolia Testnet |
+| Chain ID | `11155111` |
+| Token Standard | ERC-721 |
+| Language | Solidity |
+| Development Framework | Hardhat |
+| Contract Address | `0x002B6Bf069900AD34CE4bC7Cdc05bb4CBafc981b` |
+
+**Explore the blockchain integration**
+
+- [View Deployed Smart Contract](https://sepolia.etherscan.io/address/0x002B6Bf069900AD34CE4bC7Cdc05bb4CBafc981b)
+- [View Successful NFT Mint Transaction](https://sepolia.etherscan.io/tx/0x5f23976b1b989b0d2185fcc41d7c4da660ad2624b41b395f6b19da083e50b715)
+- [View Solidity Source Code](blockchain/contracts/AegisTicket.sol)
+- [View Smart Contract Tests](blockchain/test/AegisTicket.test.js)
+
+---
+
+## Security & Engineering Decisions
+
+| Mechanism | Purpose |
+|---|---|
+| JWT Authentication | Stateless API authentication |
+| BCrypt | Secure password hashing |
+| RBAC | Restrict access according to user roles |
+| EIP-191 Signatures | Verify wallet ownership |
+| HMAC-SHA256 | Detect QR payload modification |
+| Single-Use Nonces | Prevent QR replay |
+| Pessimistic Locking | Serialize concurrent queue operations |
+| Database Constraints | Prevent duplicate records |
+| ERC-721 Transfer Restrictions | Enforce official resale |
+| Transaction Receipt Verification | Validate blockchain operations |
+| ABI Consistency Checks | Detect frontend and contract interface mismatches |
+| Flyway Migrations | Maintain version-controlled database schemas |
+| Integer Wei Precision | Avoid floating-point errors in blockchain payments |
 
 ---
 
@@ -204,137 +479,301 @@ Compiled artifact verified against `frontend/src/utils/contractAbi.js` via `npm 
 
 ```text
 Aegis/
-├── .gitignore
-├── README.md
 ├── backend/
+│   ├── src/main/java/com/aegis/
+│   │   ├── auth/
+│   │   ├── blockchain/
+│   │   ├── common/
+│   │   ├── event/
+│   │   ├── resale/
+│   │   ├── ticket/
+│   │   ├── user/
+│   │   └── verification/
+│   ├── src/main/resources/
+│   │   └── db/migration/
+│   ├── src/test/
 │   ├── .env.example
-│   ├── mvnw / mvnw.cmd
-│   ├── pom.xml
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/aegis/
-│       │   │   ├── AegisApplication.java
-│       │   │   ├── auth/            # Auth & EIP-191 wallet linking, JWT, SecurityConfig
-│       │   │   ├── blockchain/      # BlockchainConfig & Web3j BlockchainService
-│       │   │   ├── common/          # Exceptions, SupabaseVerifier
-│       │   │   ├── event/           # Event CRUD, on-chain registration, DemoEventSeeder
-│       │   │   ├── resale/          # Resale marketplace & FIFO waitlist
-│       │   │   ├── ticket/          # Primary purchase sync & My Tickets
-│       │   │   ├── user/            # User entity & repository
-│       │   │   └── verification/    # Dynamic QR, gate check-in, nonce cleanup
-│       │   └── resources/
-│       │       ├── application.yml
-│       │       └── db/migration/    # Flyway V1–V8 SQL migrations
-│       └── test/                    # Isolated JUnit 5 & Spring Boot tests (H2)
+│   └── pom.xml
+│
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── services/
+│   │   └── utils/
+│   ├── scripts/
+│   ├── .env.example
+│   └── package.json
+│
 ├── blockchain/
-│   ├── .env.example
+│   ├── contracts/
+│   │   └── AegisTicket.sol
+│   ├── scripts/
+│   ├── deployments/
+│   ├── test/
 │   ├── hardhat.config.js
-│   ├── package.json / package-lock.json
-│   ├── contracts/AegisTicket.sol
-│   ├── deployments/                 # Public deployment metadata
-│   ├── scripts/                     # Deployment & authorization scripts
-│   └── test/AegisTicket.test.js     # Hardhat test suite
+│   └── package.json
+│
 ├── docs/
+│   ├── screenshots/
 │   ├── ARCHITECTURE.md
 │   ├── DATABASE_DESIGN.md
 │   └── SMART_CONTRACTS.md
-└── frontend/
-    ├── .env.example
-    ├── package.json / package-lock.json
-    ├── scripts/verify-abi.mjs       # Automated ABI drift check against compiled artifact
-    ├── public/images/events/        # 14 SVG event poster assets
-    └── src/
-        ├── components/              # Auth, Events, Entry, Resale, Tickets, Wallet, Layout
-        ├── context/                 # AuthContext, WalletContext
-        ├── services/api.js          # Backend API client
-        └── utils/contractAbi.js     # ethers.js v6 contract ABI & network constants
+│
+├── .gitignore
+└── README.md
 ```
 
 ---
 
-## Prerequisites & Installation
+## Getting Started
 
-- **Java 21 LTS**
-- **Node.js** & **npm**
-- **PostgreSQL 15+** (local instance or Supabase managed PostgreSQL)
-- **MetaMask** browser extension configured for Ethereum **Sepolia** testnet
+<details>
+<summary><strong>1. Prerequisites</strong></summary>
 
----
+Install the following tools:
 
-## Environment Configuration
+- Java 21
+- Node.js and npm
+- PostgreSQL 15+ or Supabase PostgreSQL
+- Git
+- MetaMask browser extension
 
-Copy each `.env.example` template to `.env` inside its respective directory and supply your own values:
+For blockchain interactions, configure MetaMask to use the Ethereum Sepolia test network.
 
-- `backend/.env.example` → `backend/.env`
-  - Required: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (≥32 bytes), `QR_SECRET_KEY` (≥32 bytes), `SEPOLIA_RPC_URL`, `SEPOLIA_CHAIN_ID`, `CONTRACT_ADDRESS`
-  - Optional: `AEGIS_RELAYER_PRIVATE_KEY` (dedicated minimally funded testnet relayer only), `CORS_ALLOWED_ORIGINS`, `AEGIS_SEEDING_DEMO_EVENTS_ENABLED` (default `false`), `AEGIS_DEMO_ORGANIZER_EMAIL`, `AEGIS_DEMO_ORGANIZER_PASSWORD` (required ≥12 chars if seeding enabled and no organizer exists yet)
-- `frontend/.env.example` → `frontend/.env`
-  - `VITE_API_URL`, `VITE_CONTRACT_ADDRESS`, `VITE_SEPOLIA_CHAIN_ID`, `VITE_SEPOLIA_RPC_URL`
-  - All `VITE_*` variables are exposed to the browser bundle — never put private keys or secrets here.
-- `blockchain/.env.example` → `blockchain/.env`
-  - `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY` (testnet deployment scripts only), optional `ETHERSCAN_API_KEY`, `CONTRACT_ADDRESS`
+</details>
 
-All real `.env` files are excluded by `.gitignore`.
-
----
-
-## Running the Platform
-
-Run each component in its own terminal:
+<details>
+<summary><strong>2. Clone the Repository</strong></summary>
 
 ```bash
-# 1. Blockchain (Hardhat)
+git clone https://github.com/SyedJunaidImran/Aegis.git
+cd Aegis
+```
+
+</details>
+
+<details>
+<summary><strong>3. Environment Configuration</strong></summary>
+
+Copy the respective `.env.example` files into `.env` files.
+
+| Component | Configuration Template |
+|---|---|
+| Backend | [backend/.env.example](backend/.env.example) |
+| Frontend | [frontend/.env.example](frontend/.env.example) |
+| Blockchain | [blockchain/.env.example](blockchain/.env.example) |
+
+#### Backend
+
+```env
+DB_URL=your_postgresql_jdbc_url
+DB_USERNAME=your_database_username
+DB_PASSWORD=your_database_password
+
+JWT_SECRET=your_secure_jwt_secret
+QR_SECRET_KEY=your_secure_qr_secret
+
+SEPOLIA_RPC_URL=your_sepolia_rpc_url
+SEPOLIA_CHAIN_ID=11155111
+CONTRACT_ADDRESS=your_contract_address
+```
+
+Use independent JWT and QR signing secrets of at least 32 bytes each.
+
+Ensure the backend process receives the required environment variables.
+
+An authorized and funded testnet relayer is required for relayer-managed blockchain operations.
+
+#### Frontend
+
+```env
+VITE_API_URL=http://localhost:8080/api/v1
+VITE_CONTRACT_ADDRESS=your_contract_address
+```
+
+Refer to the included environment templates for additional configuration.
+
+Never expose private keys, database passwords or signing secrets through `VITE_*` variables.
+
+</details>
+
+<details>
+<summary><strong>4. Blockchain Setup</strong></summary>
+
+From the repository root:
+
+```bash
 cd blockchain
-npm install
+npm ci
 npx hardhat compile
+```
 
-# 2. Backend (Spring Boot)
-cd ../backend
-./mvnw spring-boot:run   # Windows: .\mvnw.cmd spring-boot:run
+AEGIS has an existing Sepolia deployment. A new contract deployment is optional.
 
-# 3. Frontend (Vite + React)
-cd ../frontend
-npm install
+</details>
+
+<details>
+<summary><strong>5. Start the Backend</strong></summary>
+
+From the repository root:
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+Windows PowerShell:
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Backend runs at `http://localhost:8080`.
+
+</details>
+
+<details>
+<summary><strong>6. Start the Frontend</strong></summary>
+
+From the repository root, open a separate terminal:
+
+```bash
+cd frontend
+npm ci
 npm run dev
 ```
 
----
+Open the application at:
 
-## Existing Sepolia Integration
+**http://localhost:5173**
 
-- **Network:** Ethereum Sepolia testnet (Chain ID `11155111`)
-- **Deployed Contract Address:** `0x002B6Bf069900AD34CE4bC7Cdc05bb4CBafc981b` (configure via `CONTRACT_ADDRESS` / `VITE_CONTRACT_ADDRESS`)
-- **Note:** Primary minting integration has been verified on Sepolia in prior development; resale settlement, waitlist reassignment, and gate `markAsUsed` check-ins have been thoroughly validated on the local Hardhat EVM and mocked backend integration tests.
+</details>
 
 ---
 
-## Automated Testing
+## Testing
+
+AEGIS includes automated testing across the Spring Boot backend and Solidity smart contracts.
+
+### Recorded Test Results
+
+| Test Suite | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Spring Boot Backend | 194 | 0 | 1 |
+| Hardhat Smart Contracts | 55 | 0 | 0 |
+| **Total** | **249** | **0** | **1** |
+
+| Additional Verification | Result |
+|---|---|
+| Backend Compilation | ✅ Passed |
+| Frontend Production Build | ✅ Passed |
+| Solidity Compilation | ✅ Passed |
+| Frontend ABI Compatibility | ✅ 33/33 Matched |
+
+### Testing Coverage
+
+- Authentication and role-based authorization
+- NFT minting and ownership verification
+- Ticket supply enforcement
+- Anti-scalping price boundaries
+- Unauthorized transfer rejection
+- FIFO queue ordering
+- Concurrent waitlist requests
+- Reservation expiry and reassignment
+- Relayer failure handling
+- QR signature validation
+- Nonce replay prevention
+- Concurrent gate admission protection
+- Duplicate ticket usage rejection
+
+<details>
+<summary><strong>Run Automated Tests</strong></summary>
+
+#### Backend Tests
 
 ```bash
-# Smart contract tests (local simulated Hardhat EVM)
-cd blockchain && npx hardhat compile && npx hardhat test
-
-# Backend unit & integration tests (isolated H2 in-memory PostgreSQL-compatibility mode)
-cd backend && ./mvnw test   # Windows: .\mvnw.cmd test
-
-# Frontend ABI drift check (requires `npx hardhat compile` in blockchain/ first) & production build
-cd frontend && npm run verify:abi && npm run build
+cd backend
+./mvnw test
 ```
 
-### Verified Test Results
+Windows:
 
-| Suite | Result |
-|---|---|
-| **Backend (`.\mvnw.cmd test`)** | **195 tests run, 0 failures, 0 errors, 1 skipped** (`BUILD SUCCESS`) |
-| **Smart Contracts (`npx hardhat test`)** | **55 passing (3s)** — 18 Solidity files compiled (`evm target: cancun`) |
-| **Frontend ABI Check (`npm run verify:abi`)** | **33/33 entries verified** against compiled `AegisTicket.json` |
-| **Frontend Production Build (`npm run build`)** | **Success** (`dist/` built cleanly in 7.52s) |
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+#### Smart Contract Tests
+
+```bash
+cd blockchain
+npx hardhat compile
+npx hardhat test --network hardhat
+```
+
+#### Frontend Build & ABI Verification
+
+Compile the smart contract before running ABI verification.
+
+```bash
+cd frontend
+npm run verify:abi
+npm run build
+```
+
+</details>
+
+Primary NFT minting has been demonstrated on Ethereum Sepolia. Resale settlement, FIFO reservation reassignment and gate admission have been validated through local Hardhat tests and mocked backend integrations.
 
 ---
 
-## Current Limitations & Future Enhancements
+## Documentation
 
-- **Testnet Gas & Relayer Requirement:** Relayer-managed reservation updates and gate check-ins require a funded testnet relayer wallet and RPC uptime. Migrating to an Ethereum Layer-2 rollup (Arbitrum/Base) would significantly lower gas fees.
-- **Lazy Waitlist Expiry:** Reservation expiry is evaluated on-demand during API requests rather than by a background scheduler. Adding an explicit scheduler or worker queue is planned for production.
-- **Online Gate Verification:** Gate check-in currently requires live connectivity to PostgreSQL and Sepolia RPC. Offline asymmetric verification is a planned enhancement.
-- **Dev Tooling Advisories:** Remaining `npm audit` items are strictly development/build-time dependencies (`vite`/`esbuild` in frontend; Hardhat/toolbox transitive deps in blockchain) whose upstream fixes require breaking major-version upgrades (`vite@8`, `@nomicfoundation/hardhat-toolbox@7`, `hardhat@3`). They are not bundled into the production application runtime. For safe local development, keep the Vite dev server bound to localhost only (do not expose it with `--host` on untrusted networks) and never run untrusted build scripts.
+Additional technical documentation is available below.
+
+| Document | Description |
+|---|---|
+| [System Architecture](docs/ARCHITECTURE.md) | Application architecture and component interactions |
+| [Database Design](docs/DATABASE_DESIGN.md) | Database schema and entity relationships |
+| [Smart Contracts](docs/SMART_CONTRACTS.md) | Blockchain architecture and contract functionality |
+
+---
+
+## Current Limitations
+
+- Blockchain operations depend on network availability and gas fees.
+- Reservation expiry processing is triggered by relevant API requests.
+- Gate admission requires connectivity to the database and blockchain RPC.
+- Relayer-managed operations require an authorized, funded testnet wallet.
+- Development tooling has outstanding dependency advisories. Keep the Vite development server restricted to localhost and review dependency audits before deployment.
+
+## Future Enhancements
+
+- Layer-2 blockchain integration for reduced transaction costs.
+- Automated background processing of expired reservations.
+- Real-time ticket and waitlist notifications.
+- Offline-capable ticket verification.
+- Advanced organizer analytics.
+- Continuous integration using GitHub Actions.
+
+---
+
+## Author
+
+**Syed Junaid Imran**
+
+B.Tech Computer Science and Engineering  
+Presidency University, Bengaluru
+
+[![GitHub](https://img.shields.io/badge/GitHub-SyedJunaidImran-181717?style=for-the-badge&logo=github)](https://github.com/SyedJunaidImran)
+
+---
+
+<p align="center">
+  <strong>AEGIS</strong>
+  <br/>
+  Fair ticket pricing. Verifiable ownership. Secure event admission.
+</p>
