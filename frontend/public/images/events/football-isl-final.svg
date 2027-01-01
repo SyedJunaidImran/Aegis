@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+  <defs>
+    <linearGradient id="footBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#160D1B"/>
+      <stop offset="50%" stop-color="#064E3B"/>
+      <stop offset="100%" stop-color="#022C22"/>
+    </linearGradient>
+    <radialGradient id="fieldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#39D6A0" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#160D1B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#footBg)"/>
+  <rect width="800" height="450" fill="url(#fieldGlow)"/>
+
+  <!-- Football Pitch Lines -->
+  <rect x="150" y="80" width="500" height="250" fill="none" stroke="#39D6A0" stroke-width="2" opacity="0.3"/>
+  <circle cx="400" cy="205" r="50" fill="none" stroke="#39D6A0" stroke-width="2" opacity="0.3"/>
+  <line x1="400" y1="80" x2="400" y2="330" stroke="#39D6A0" stroke-width="2" opacity="0.3"/>
+
+  <!-- Stylized Football in Center -->
+  <g transform="translate(400, 175) scale(1.1)">
+    <circle cx="0" cy="0" r="42" fill="#F4EDF7" stroke="#160D1B" stroke-width="3"/>
+    <!-- Pentagons -->
+    <polygon points="0,-15 14,-5 9,12 -9,12 -14,-5" fill="#160D1B"/>
+    <polygon points="0,-42 -10,-32 10,-32" fill="#160D1B"/>
+    <polygon points="40,-12 32,-3 38,15" fill="#160D1B"/>
+    <polygon points="-40,-12 -32,-3 -38,15" fill="#160D1B"/>
+  </g>
+
+  <!-- Title & Metadata -->
+  <rect x="30" y="30" width="160" height="30" rx="15" fill="#25182B" stroke="#39D6A0" stroke-width="1.5"/>
+  <text x="110" y="50" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#39D6A0" text-anchor="middle">FOOTBALL FINAL</text>
+
+  <text x="400" y="325" font-family="Arial, sans-serif" font-weight="900" font-size="28" fill="#F4EDF7" text-anchor="middle">ISL Championship Final 2026</text>
+  <text x="400" y="360" font-family="Arial, sans-serif" font-weight="700" font-size="18" fill="#D9823B" text-anchor="middle">Mohun Bagan SG vs Bengaluru FC</text>
+  <text x="400" y="390" font-family="Arial, sans-serif" font-weight="500" font-size="15" fill="#9E8CAA" text-anchor="middle">Salt Lake Stadium (Vivekananda Yuba Bharati), Kolkata • 60,000 Capacity</text>
+  <text x="400" y="425" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#D51BDD" text-anchor="middle" letter-spacing="1">DYNAMIC QR GATED ADMISSION</text>
+</svg>
+

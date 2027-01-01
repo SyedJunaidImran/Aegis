@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+  <defs>
+    <linearGradient id="badBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#160D1B"/>
+      <stop offset="50%" stop-color="#1F1535"/>
+      <stop offset="100%" stop-color="#3B1238"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#badBg)"/>
+
+  <!-- Shuttlecock Illustration -->
+  <g transform="translate(400, 160)">
+    <!-- Cork base -->
+    <path d="M -16 60 Q 0 85 16 60 Z" fill="#F4EDF7" stroke="#D51BDD" stroke-width="2"/>
+    <!-- Feather ribs -->
+    <polygon points="-45,0 45,0 16,55 -16,55" fill="none" stroke="#A76CE8" stroke-width="3"/>
+    <line x1="-35" y1="0" x2="-10" y2="55" stroke="#A76CE8" stroke-width="2"/>
+    <line x1="-15" y1="0" x2="-4" y2="55" stroke="#A76CE8" stroke-width="2"/>
+    <line x1="15" y1="0" x2="4" y2="55" stroke="#A76CE8" stroke-width="2"/>
+    <line x1="35" y1="0" x2="10" y2="55" stroke="#A76CE8" stroke-width="2"/>
+    <!-- Cross threads -->
+    <path d="M -30 20 Q 0 25 30 20" stroke="#D51BDD" stroke-width="2" fill="none"/>
+    <path d="M -22 38 Q 0 42 22 38" stroke="#D51BDD" stroke-width="2" fill="none"/>
+    <!-- Motion trails -->
+    <circle cx="90" cy="-30" r="4" fill="#39D6A0" opacity="0.8"/>
+    <circle cx="120" cy="-60" r="3" fill="#D51BDD" opacity="0.6"/>
+    <circle cx="140" cy="-80" r="2" fill="#F4EDF7" opacity="0.4"/>
+  </g>
+
+  <!-- Tag -->
+  <rect x="30" y="30" width="180" height="30" rx="15" fill="#25182B" stroke="#A76CE8" stroke-width="1.5"/>
+  <text x="120" y="50" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#A76CE8" text-anchor="middle">BADMINTON SUPER 750</text>
+
+  <text x="400" y="325" font-family="Arial, sans-serif" font-weight="900" font-size="28" fill="#F4EDF7" text-anchor="middle">India Open BWF Super Series 2026</text>
+  <text x="400" y="360" font-family="Arial, sans-serif" font-weight="600" font-size="16" fill="#D9823B" text-anchor="middle">Indira Gandhi Indoor Arena, New Delhi</text>
+  <text x="400" y="395" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#39D6A0" text-anchor="middle" letter-spacing="1.5">GUARANTEED AUTHENTIC NFT PASSES</text>
+</svg>
+

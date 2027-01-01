@@ -1,0 +1,10 @@
+# Blockchain Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Hardhat build artifacts
+artifacts/
+cache/
+typechain-types/
+

@@ -13,8 +13,9 @@
 3. [Entity-Relationship Diagram](#3-entity-relationship-diagram)
 4. [Detailed Table Specifications](#4-detailed-table-specifications)
 5. [Database & Blockchain Consistency: The 4 Transaction States](#5-database--blockchain-consistency-the-4-transaction-states)
-6. [FIFO Waitlist Queue Design](#6-fifo-waitlist-queue-design)
-7. [Flyway Migration Strategy](#7-flyway-migration-strategy)
+6. [FIFO Waitlist Queue Design & Anti-Tampering](#6-fifo-waitlist-queue-design--anti-tampering)
+7. [QR Nonce Tracking & Replay Protection](#7-qr-nonce-tracking--replay-protection)
+8. [Flyway Migration Strategy](#8-flyway-migration-strategy)
 
 ---
 
@@ -78,6 +79,7 @@ erDiagram
     EVENTS ||--o{ TICKETS : contains
     EVENTS ||--o{ WAITLIST_ENTRIES : has_queue
     TICKETS ||--o| RESALE_LISTINGS : listed_under
+    TICKETS ||--o{ USED_NONCES : consumes
 
     USERS {
         bigserial id PK
@@ -144,6 +146,13 @@ erDiagram
         timestamp notified_at
         timestamp expires_at
     }
+
+    USED_NONCES {
+        varchar nonce PK
+        bigint ticket_id FK
+        timestamp consumed_at
+        timestamp expires_at
+    }
 ```
 
 ---
@@ -151,7 +160,6 @@ erDiagram
 ## 4. Detailed Table Specifications
 
 ### 4.1 `users` Table
-
 Stores credentials, profile information, and verified Ethereum wallet addresses.
 
 | Column | Type | Constraints | Description |
@@ -169,7 +177,6 @@ Stores credentials, profile information, and verified Ethereum wallet addresses.
 ---
 
 ### 4.2 `events` Table
-
 Stores event metadata, schedules, capacity, and original face-value ticket pricing.
 
 | Column | Type | Constraints | Description |
@@ -180,20 +187,17 @@ Stores event metadata, schedules, capacity, and original face-value ticket prici
 | `description` | `TEXT` | `NULLABLE` | Rich description and event details |
 | `venue` | `VARCHAR(255)` | `NOT NULL` | Physical location or arena name |
 | `event_date` | `TIMESTAMP` | `NOT NULL` | Date and time the event starts |
-| `ticket_price` | `NUMERIC(18, 6)`| `NOT NULL` | Original face-value price in ETH |
-| `max_tickets` | `INTEGER` | `NOT NULL` | Maximum capacity / ticket supply |
+| `ticket_price` | `NUMERIC(78, 0)`| `NOT NULL` | Original face-value price in atomic wei (lossless EVM uint256) |
+| `max_tickets` | `INTEGER` | `NOT NULL` | Maximum capacity / ticket supply (hard cap) |
 | `tickets_sold` | `INTEGER` | `NOT NULL`, `DEFAULT 0` | Confirmed tickets sold counter |
 | `blockchain_event_id` | `VARCHAR(66)` | `UNIQUE`, `NULLABLE` | Sepolia transaction hash of on-chain registration |
 | `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'DRAFT'` | `DRAFT`, `ACTIVE`, `SOLD_OUT`, `COMPLETED`, `CANCELLED` |
 | `created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Creation timestamp |
 | `updated_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Last update timestamp |
 
-**Anti-Scalping Rule**: The `ticket_price` column defines the **absolute maximum price ceiling** for subsequent resales. Tickets can never be resold for more than this original face-value.
-
 ---
 
 ### 4.3 `tickets` Table
-
 Represents tickets issued by the platform, linked directly to ERC-721 token IDs on Sepolia.
 
 | Column | Type | Constraints | Description |
@@ -204,7 +208,7 @@ Represents tickets issued by the platform, linked directly to ERC-721 token IDs 
 | `token_id` | `BIGINT` | `UNIQUE`, `NULLABLE` | ERC-721 NFT Token ID on Sepolia |
 | `transaction_hash` | `VARCHAR(66)` | `NULLABLE` | Sepolia transaction hash that minted the NFT |
 | `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'PENDING'` | `PENDING`, `CONFIRMED`, `FAILED`, `EXPIRED`, `RESALE`, `USED` |
-| `price_paid` | `NUMERIC(18, 6)`| `NOT NULL` | ETH amount paid for primary or resale purchase |
+| `price_paid` | `NUMERIC(78, 0)`| `NOT NULL` | Price paid in atomic wei for primary or resale purchase |
 | `reserved_until` | `TIMESTAMP` | `NULLABLE` | Expiration deadline for pending purchases (10 min lock) |
 | `purchased_at` | `TIMESTAMP` | `NULLABLE` | Confirmation timestamp |
 | `created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Record creation timestamp |
@@ -213,7 +217,6 @@ Represents tickets issued by the platform, linked directly to ERC-721 token IDs 
 ---
 
 ### 4.4 `resale_listings` Table
-
 Tracks active and historical ticket resale listings.
 
 | Column | Type | Constraints | Description |
@@ -222,7 +225,7 @@ Tracks active and historical ticket resale listings.
 | `ticket_id` | `BIGINT` | `FK -> tickets.id`, `UNIQUE`, `NOT NULL` | The ticket being offered for resale |
 | `seller_id` | `BIGINT` | `FK -> users.id`, `NOT NULL` | The user offering the ticket |
 | `reserved_buyer_id` | `BIGINT` | `FK -> users.id`, `NULLABLE` | Waitlist user granted temporary exclusivity |
-| `resale_price` | `NUMERIC(18, 6)`| `NOT NULL` | Resale price in ETH (MUST be $\le$ `ticket_price`) |
+| `resale_price` | `NUMERIC(78, 0)`| `NOT NULL` | Resale price in atomic wei (MUST be $\le$ `ticket_price`) |
 | `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'ACTIVE'` | `ACTIVE`, `RESERVED`, `SOLD`, `CANCELLED` |
 | `reserved_until` | `TIMESTAMP` | `NULLABLE` | Expiration of waitlist buyer's priority window |
 | `listed_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | When the ticket was listed |
@@ -232,7 +235,6 @@ Tracks active and historical ticket resale listings.
 ---
 
 ### 4.5 `waitlist_entries` Table
-
 Maintains the strict First-In, First-Out (FIFO) queue for sold-out events.
 
 | Column | Type | Constraints | Description |
@@ -242,16 +244,27 @@ Maintains the strict First-In, First-Out (FIFO) queue for sold-out events.
 | `user_id` | `BIGINT` | `FK -> users.id`, `NOT NULL` | User in the queue |
 | `position` | `INTEGER` | `NOT NULL` | Queue position (1 = next in line) |
 | `status` | `VARCHAR(20)` | `NOT NULL`, `DEFAULT 'WAITING'` | `WAITING`, `OFFERED`, `PURCHASED`, `EXPIRED`, `CANCELLED` |
-| `joined_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | When the user joined the waitlist |
+| `joined_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | Immutable timestamp when user joined |
 | `notified_at` | `TIMESTAMP` | `NULLABLE` | When ticket was offered |
 | `expires_at` | `TIMESTAMP` | `NULLABLE` | Deadline (e.g. 15 minutes) to complete purchase |
+
+---
+
+### 4.6 `used_nonces` Table
+Server-side cache for consumed QR ticket nonces, preventing replay attacks.
+
+| Column | Type | Constraints | Description |
+|---|---|---|---|
+| `nonce` | `VARCHAR(64)` | `PRIMARY KEY` | Single-use random hex nonce from QR code |
+| `ticket_id` | `BIGINT` | `FK -> tickets.id`, `NOT NULL` | Ticket for which nonce was generated |
+| `consumed_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT NOW()` | When the scan was validated |
+| `expires_at` | `TIMESTAMP` | `NOT NULL` | Nonce cache expiration timestamp |
 
 ---
 
 ## 5. Database & Blockchain Consistency: The 4 Transaction States
 
 > **Fundamental Principle**: A database transaction cannot roll back an already-confirmed blockchain transaction.
-> Therefore, ticket purchase flows must be modeled as an explicit state machine:
 
 ```
 [User clicks Buy] -> PENDING (10-min reservation lock)
@@ -264,44 +277,38 @@ Maintains the strict First-In, First-Out (FIFO) queue for sold-out events.
    └── [10-minute lock expires with no tx confirmation] -> EXPIRED (quota released)
 ```
 
-### The 4 Explicit Purchasing States
-
-1. **`PENDING`**:
-   - The user clicked "Buy Ticket".
-   - A row is inserted in `tickets` with `status = 'PENDING'` and `reserved_until = NOW() + INTERVAL '10 minutes'`.
-   - The ticket quota is temporarily locked so other users cannot purchase the same seat.
-2. **`CONFIRMED`**:
-   - **Never set merely because a user claims they sent a transaction.**
-   - Set **only** after Web3j connects to Sepolia, retrieves the transaction receipt, verifies `status == 0x1`, and parses the emitted `TicketMinted` event to extract the confirmed `tokenId`.
-3. **`FAILED`**:
-   - The user explicitly clicked "Reject" in MetaMask, or the transaction was mined with `status == 0x0` (EVM revert).
-   - The ticket record status is set to `FAILED` and the seat quota is immediately unlocked.
-4. **`EXPIRED`**:
-   - The user abandoned checkout or closed their browser without submitting a transaction.
-   - The background reconciliation worker (`TicketReconciliationService`) sweeps rows where `status = 'PENDING' AND reserved_until < NOW()`, setting them to `EXPIRED` and releasing the reserved quota back to the event.
+1. **`PENDING`**: Reservation lock active while user prepares and broadcasts transaction.
+2. **`CONFIRMED`**: Web3j verified transaction receipt `status == 0x1` and extracted `tokenId` from event logs.
+3. **`FAILED`**: User rejected or EVM reverted. Quota released.
+4. **`EXPIRED`**: 10-minute timeout reached. If transaction is mined late, reconciliation self-heals by querying on-chain events and advancing to `CONFIRMED`.
 
 ---
 
-## 6. FIFO Waitlist Queue Design
+## 6. FIFO Waitlist Queue Design & Anti-Tampering
 
-### 6.1 Database-Driven FIFO Queue
-To prevent expensive on-chain loops, PostgreSQL handles the queue management:
-- Enqueue: User joins waitlist $\to$ inserted with `position = COALESCE(MAX(position), 0) + 1`.
-- Peek Next Eligible Buyer:
+- **Anti-Tampering Sequence**: `position` is derived from an auto-incrementing counter; `joined_at` is set by `DEFAULT NOW()`. The backend cannot alter timestamps or shuffle positions.
+- **Priority Allocation**: When a resale ticket is listed, the backend queries:
   ```sql
   SELECT * FROM waitlist_entries
   WHERE event_id = :eventId AND status = 'WAITING'
-  ORDER BY position ASC
+  ORDER BY position ASC, joined_at ASC
   LIMIT 1;
   ```
-- Priority Window: When a resale ticket is listed, the backend calls the smart contract setting `reservedBuyer` to this user's wallet address and `reservedUntil = NOW() + 15 minutes`.
-- Dequeue: When the user purchases the ticket, their waitlist status updates to `PURCHASED`. If the window expires, their status updates to `EXPIRED` and the next user in line is notified.
+  The smart contract is called with `reservedBuyer = waitlistUser.wallet_address` and `reservedUntil = NOW() + 15 minutes`. Only this buyer can purchase during this period.
 
 ---
 
-## 7. Flyway Migration Strategy
+## 7. QR Nonce Tracking & Replay Protection
 
-All database schemas are managed as sequential SQL migration scripts inside `backend/src/main/resources/db/migration/`:
+- Each QR payload has a unique 128-bit random nonce.
+- When scanned, the backend checks `SELECT 1 FROM used_nonces WHERE nonce = :nonce`.
+- If found, scan is rejected immediately with `"Nonce already used"`.
+- If valid, nonce is inserted into `used_nonces` with `expires_at = NOW() + INTERVAL '5 minutes'`.
+- A daily cleanup cron purges nonces where `expires_at < NOW()`.
+
+---
+
+## 8. Flyway Migration Strategy
 
 ```
 backend/src/main/resources/db/migration/
@@ -310,14 +317,13 @@ backend/src/main/resources/db/migration/
 ├── V3__create_tickets_table.sql
 ├── V4__create_resale_listings_table.sql
 ├── V5__create_waitlist_entries_table.sql
-└── V6__create_indexes_and_constraints.sql
+├── V6__create_used_nonces_table.sql
+└── V7__create_indexes_and_constraints.sql
 ```
 
-### Essential Query Performance Indexes (V6)
+### Essential Query Performance Indexes (V7)
 
 ```sql
--- V6__create_indexes_and_constraints.sql
-
 -- Fast event discovery
 CREATE INDEX idx_events_status ON events(status);
 CREATE INDEX idx_events_date ON events(event_date);
@@ -336,4 +342,7 @@ CREATE INDEX idx_resale_ticket ON resale_listings(ticket_id);
 -- Fast FIFO waitlist lookups
 CREATE INDEX idx_waitlist_fifo ON waitlist_entries(event_id, status, position);
 CREATE UNIQUE INDEX idx_waitlist_unique_user ON waitlist_entries(event_id, user_id);
+
+-- Replay protection nonce lookups
+CREATE INDEX idx_used_nonces_expires ON used_nonces(expires_at);
 ```

@@ -13,13 +13,15 @@
 3. [The 10 Mandatory Blockchain Features](#3-the-10-mandatory-blockchain-features)
 4. [Database and Blockchain Consistency Architecture](#4-database-and-blockchain-consistency-architecture)
 5. [QR-Based Verification & Threat Model](#5-qr-based-verification--threat-model)
-6. [ERC-721 Transfer Controls & Anti-Bypass Architecture](#6-erc-721-transfer-controls--anti-bypass-architecture)
-7. [FIFO Waitlist Queue Architecture](#7-fifo-waitlist-queue-architecture)
-8. [Backend Modular Monolith Design](#8-backend-modular-monolith-design)
-9. [Frontend Page & Component Architecture](#9-frontend-page--component-architecture)
-10. [REST API Endpoint Plan](#10-rest-api-endpoint-plan)
-11. [Security & Authentication Model](#11-security--authentication-model)
-12. [Environment Configuration & Deployment](#12-environment-configuration--deployment)
+6. [Entry Verification & Backend Relayer Architecture](#6-entry-verification--backend-relayer-architecture)
+7. [ERC-721 Transfer Controls & Anti-Bypass Architecture](#7-erc-721-transfer-controls--anti-bypass-architecture)
+8. [FIFO Waitlist Queue Architecture](#8-fifo-waitlist-queue-architecture)
+9. [Ticket Supply Enforcement & Late-Mining Recovery](#9-ticket-supply-enforcement--late-mining-recovery)
+10. [Backend Modular Monolith Design](#10-backend-modular-monolith-design)
+11. [Frontend Page & Component Architecture](#11-frontend-page--component-architecture)
+12. [REST API Endpoint Plan](#12-rest-api-endpoint-plan)
+13. [Security & Authentication Model](#13-security--authentication-model)
+14. [Environment Configuration & Deployment](#14-environment-configuration--deployment)
 
 ---
 
@@ -46,7 +48,8 @@ Aegis follows a modular **three-tier architecture** with distinct cloud hosting 
 │                                              │       │
 │  • Deployed as a Dockerized web service on Render                            │
 │  • Web3j handles blockchain reads, receipt checks & state reconciliation    │
-│  • Generates short-lived HMAC-SHA256 QR secrets (kept off-chain)            │
+│  • Backend Relayer signs entry check-in transactions gas-free for attendees │
+│  • Server-side nonce tracking with TTL for dynamic QR verification          │
 │  • Manages users, event metadata, and relational FIFO waitlist queue        │
 └──────────────────────┬───────────────────────┘       │
                        │ Standard PostgreSQL JDBC      │
@@ -66,9 +69,10 @@ Aegis follows a modular **three-tier architecture** with distinct cloud hosting 
                                │                                              │
                                │  • Single source of truth for:               │
                                │    - Ticket ownership & authenticity         │
+                               │    - Hardcoded maximum ticket supply         │
                                │    - Face-value resale price enforcement     │
                                │    - Controlled transfer authorization       │
-                               │    - Gate entry status (isUsed)              │
+                               │    - Atomic gate entry status (isUsed)       │
                                └──────────────────────────────────────────────┘
 ```
 
@@ -78,19 +82,11 @@ Aegis follows a modular **three-tier architecture** with distinct cloud hosting 
 
 ### 2.1 The Three Core Pillars of Integration
 
-Aegis explicitly defines the technical boundaries between the frontend Web3 client, backend node client, and the on-chain smart contract:
-
 | Component | Technology | Exact Responsibilities | Boundaries |
 |---|---|---|---|
 | **Frontend Web3 Client** | **ethers.js v6** + MetaMask | • Request wallet connection & track active account.<br>• Prompt user to sign EIP-191 authentication challenge.<br>• Prompt user to sign and broadcast transactions (`mintTicket`, `listForResale`, `buyResaleTicket`). | Does **not** hold backend secrets; never writes directly to PostgreSQL; never manages private keys. |
-| **Backend Node Client** | **Web3j** (Java 21) | • Read on-chain state directly from Ethereum Sepolia.<br>• Query transaction receipts by `txHash` to verify execution status (`0x1` vs `0x0`).<br>• Listen for smart contract event logs (`TicketMinted`, `TicketResold`, `TicketUsed`).<br>• Run scheduled reconciliation to synchronize database records. | Does **not** act as a centralized custodian for user funds; does not sign transactions on behalf of buyers. |
-| **On-Chain Trust Authority** | **Solidity Smart Contract** (`AegisTicket.sol`) | • The single, unalterable authority for ticket existence, NFT token ID ownership, and transfer permissions.<br>• Enforces that no resale listing can exceed original face value.<br>• Permanently records gate entry status (`isUsed = true`). | Does **not** store personal information (passwords, emails, QR secrets). |
-
-### 2.2 Strict Architectural Boundaries
-- **No TypeScript**: Frontend is pure JavaScript (ES6+) for accessibility and rapid university defense preparation.
-- **No Node.js Backend**: Node.js/npm is strictly local developer tooling for Vite and Hardhat. Spring Boot is the single backend.
-- **Supabase is ONLY a PostgreSQL Database**: Connected via standard JDBC (`org.postgresql.Driver`). No Supabase Auth, no Supabase Edge Functions, no Supabase Client SDK.
-- **No Overengineering**: No DAO governance, staking pools, AI, multi-chain bridges, or microservices.
+| **Backend Node Client** | **Web3j** (Java 21) | • Read on-chain state directly from Ethereum Sepolia.<br>• Query transaction receipts by `txHash` to verify execution status (`0x1` vs `0x0`).<br>• Relayer wallet executes `markAsUsed(tokenId)` on Sepolia.<br>• Scheduled reconciliation synchronizes database records. | Relayer private key holds gas funds ONLY for gate check-ins; never holds user assets or custody. |
+| **On-Chain Trust Authority** | **Solidity Smart Contract** (`AegisTicket.sol`) | • The single, unalterable authority for ticket existence, NFT token ID ownership, and transfer permissions.<br>• Hardcodes maximum ticket supply capacity.<br>• Enforces that no resale listing can exceed original face value.<br>• Atomic one-way gate entry status (`isUsed = true`). | Does **not** store personal information (passwords, emails, QR secrets). |
 
 ---
 
@@ -98,14 +94,14 @@ Aegis explicitly defines the technical boundaries between the frontend Web3 clie
 
 1. **ERC-721 NFT-Based Issuance**: Distinct token IDs minted per ticket with verifiable on-chain metadata.
 2. **On-Chain Event Registration**: Authorized organizers register events with capacity and immutable original ticket prices.
-3. **Organizer Wallet Authorization**: Smart contract access control (`onlyOwner`) whitelists organizer addresses.
-4. **Smart-Contract-Controlled Transfers**: Standard unrestricted `transferFrom` is blocked to stop secondary black-market trading.
+3. **Organizer Wallet Authorization**: Smart contract access control (`onlyOwner`) whitelists organizer addresses and backend relayers.
+4. **Smart-Contract-Controlled Transfers**: Standard unrestricted `transferFrom` is blocked in `_update` to stop secondary black-market trading.
 5. **Smart-Contract-Enforced Original Face-Value Resale Cap**: Contract mathematically rejects any resale listing where `resalePrice > originalTicketPrice`.
 6. **Official Ticket Resale Mechanism**: Built-in smart contract functions govern the fair resale lifecycle.
-7. **FIFO Waitlist Allocation**: Integrated queue mechanism ensures returned tickets are exclusively offered to the next eligible waitlist buyer.
+7. **FIFO Waitlist Allocation**: Integrated queue mechanism ensures returned tickets are exclusively offered to the next eligible waitlist buyer without loops.
 8. **On-Chain Ticket Lifecycle History**: Full immutable EVM state history (`Minted` $\to$ `ListedForResale` $\to$ `Resold` $\to$ `Used`).
 9. **Blockchain-Based Ticket Authenticity Verification**: Instant public zero-gas queries via `verifyTicket(tokenId)`.
-10. **On-Chain Entry Status & Duplicate-Entry Prevention**: Permanent one-way `isUsed` state flag prevents ticket reuse or double entry.
+10. **On-Chain Entry Status & Atomic Duplicate-Entry Prevention**: Permanent one-way `isUsed` state flag prevents ticket reuse or concurrent check-in races.
 
 ---
 
@@ -113,11 +109,9 @@ Aegis explicitly defines the technical boundaries between the frontend Web3 clie
 
 ### 4.1 The Fundamental Truth
 > **A database transaction CANNOT roll back an already-confirmed blockchain transaction.**
-> Once a transaction is mined on Ethereum Sepolia, the NFT exists and ETH has transferred. A server crash, database exception, or network timeout cannot undo EVM state. Therefore, our backend must be built around **eventual consistency, asynchronous state tracking, and authoritative blockchain verification.**
+> Once a transaction is mined on Ethereum Sepolia, the NFT exists and ETH has transferred. The database is a secondary cache and application coordination layer; the blockchain is the authoritative source of truth.
 
 ### 4.2 Explicit Transaction Lifecycle States
-
-To ensure the Supabase PostgreSQL database never misrepresents reality, every ticket purchase follows strict state transitions:
 
 ```
                   [User Initiates Checkout]
@@ -147,55 +141,7 @@ To ensure the Supabase PostgreSQL database never misrepresents reality, every ti
 | `FAILED` | Transaction failed on-chain or was rejected by user. | Web3j detects reverted receipt (`status == 0x0`) or user explicitly cancels. |
 | `EXPIRED` | Reservation window elapsed without a confirmed on-chain transaction. | Background reconciliation job finds `status = 'PENDING'` and `reserved_until < NOW()`. Quota released. |
 
-### 4.3 Handling Real-World Failure Scenarios
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Buyer
-    participant UI as React (ethers.js)
-    participant API as Spring Boot
-    participant Sepolia as Ethereum Sepolia
-    participant DB as Supabase PostgreSQL
-
-    Note over Buyer,Sepolia: SCENARIO 1: Happy Path
-    Buyer->>UI: Click Buy
-    UI->>API: POST /purchase-intent
-    API->>DB: INSERT ticket (status: PENDING, lock: 10m)
-    UI->>Sepolia: mintTicket() via MetaMask
-    Sepolia-->>UI: Tx mined (txHash)
-    UI->>API: POST /confirm (txHash)
-    API->>Sepolia: Web3j queries getTransactionReceipt(txHash)
-    Note over API: Verified status == 0x1 & event emitted
-    API->>DB: UPDATE ticket status = CONFIRMED, token_id = 42
-
-    Note over Buyer,Sepolia: SCENARIO 2: MetaMask User Rejection
-    Buyer->>UI: Clicks "Reject" in MetaMask
-    UI->>API: POST /cancel-intent (ticketId)
-    API->>DB: UPDATE ticket status = FAILED (quota unlocked)
-
-    Note over Buyer,Sepolia: SCENARIO 3: Reverted On-Chain Transaction
-    UI->>Sepolia: mintTicket() (Out of gas / race condition)
-    Sepolia-->>UI: Tx Reverted (status: 0x0)
-    UI->>API: POST /confirm (txHash)
-    API->>Sepolia: Web3j queries getTransactionReceipt(txHash)
-    Note over API: Detected status == 0x0 (revert)
-    API->>DB: UPDATE ticket status = FAILED (quota unlocked)
-
-    Note over Buyer,Sepolia: SCENARIO 4: Network Disconnect / Missed Notification
-    UI->>Sepolia: mintTicket() confirmed on Sepolia
-    Note over UI: Browser crashes before calling /confirm
-    Note over API,DB: Scheduled Reconciliation Worker (runs every 60s)
-    API->>DB: SELECT * FROM tickets WHERE status = 'PENDING' AND reserved_until < NOW()
-    API->>Sepolia: Web3j queries buyer's recent events or txHash
-    alt Transaction found & succeeded on-chain
-        API->>DB: Self-heal: UPDATE status = CONFIRMED, token_id = 42
-    else No transaction mined
-        API->>DB: UPDATE status = EXPIRED (quota returned to event)
-    end
-```
-
-### 4.4 The Golden Rule of Ticket Purchasing
+### 4.3 The Golden Rule of Ticket Purchasing
 > **Never mark a ticket as successfully purchased (`CONFIRMED`) merely because a transaction was submitted or a `txHash` was supplied by the frontend.**  
 > The backend must independently query Ethereum Sepolia using Web3j, verify that the transaction receipt status equals `1` (success), verify that the contract address matches `AegisTicket.sol`, verify that the `TicketMinted` event was logged, and extract the `tokenId` directly from the event parameters.
 
@@ -203,63 +149,76 @@ sequenceDiagram
 
 ## 5. QR-Based Verification & Threat Model
 
-### 5.1 Dynamic HMAC-SHA256 Architecture
-Static QR codes (like a static URL or token ID) are trivial to screenshot and forward. Aegis implements dynamic, cryptographically signed QR codes:
+### 5.1 Dynamic HMAC-SHA256 Payload & Server-Side Nonce Tracking
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        TICKET OWNER'S DEVICE                           │
-│                                                                        │
-│   Frontend calls: GET /api/v1/tickets/{id}/dynamic-qr                  │
-│   Spring Boot computes HMAC-SHA256 signature using secret key:         │
-│     signature = HMAC-SHA256(tokenId + ":" + timestamp + ":" + nonce)   │
-│   Returns dynamic payload with 30-second validity window               │
-│   React UI renders rolling QR code with countdown timer                │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-                       Scanned by Camera at Door
-                                    │
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                       ORGANIZER SCANNER APP                            │
-│                                                                        │
-│   Organizer device scans QR code and sends payload to:                 │
-│   POST /api/v1/verify/scan                                             │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                     SPRING BOOT BACKEND (Render)                       │
-│                                                                        │
-│   1. Recomputes HMAC-SHA256 using QR_SECRET_KEY from env.              │
-│   2. Validates timestamp freshness (rejects if > 60 seconds old).      │
-│   3. Checks that nonce has not been previously consumed.               │
-│   4. Queries Sepolia contract via Web3j: verifyTicket(tokenId)         │
-│      - Verifies ticket is linked to this event                         │
-│      - Verifies ticket is NOT already used (isUsed == false)           │
-│   5. On confirmation: calls markAsUsed(tokenId) on Sepolia             │
-│   6. Updates Supabase PostgreSQL: tickets.status = 'USED'              │
-└────────────────────────────────────────────────────────────────────────┘
-```
+1. **Payload Structure**:
+   $$\text{QR Payload} = \text{tokenId} + ":" + \text{eventId} + ":" + \text{timestamp} + ":" + \text{nonce} + ":" + \text{signature}$$
+   $$\text{signature} = \text{HMAC-SHA256}(\text{tokenId} + ":" + \text{eventId} + ":" + \text{timestamp} + ":" + \text{nonce}, \text{QR\_SECRET\_KEY})$$
+2. **Server-Side Nonce Tracking with Expiration**:
+   - The Spring Boot backend maintains a table/cache of consumed nonces (`used_nonces` table with columns: `nonce`, `token_id`, `consumed_at`, `expires_at`).
+   - Every incoming scan verifies:
+     1. Signature matches recomputed HMAC using `QR_SECRET_KEY` (stored strictly in backend env).
+     2. Timestamp is fresh (current server time minus payload timestamp is $\le 30$ seconds).
+     3. Nonce does **not** exist in the used nonces cache.
+   - Upon verification, the nonce is immediately inserted into `used_nonces` with a TTL equal to the window length (e.g. 5 minutes). Any attempt to resubmit the same QR payload is rejected as `"Nonce already used"`.
 
-### 5.2 Threat Model & Honest Security Assessment
+### 5.2 Honest Security Assessment: Limitations of QR Codes
 
-| Attack Vector | Vulnerability Level | Aegis Mitigation |
-|---|---|---|
-| **Static Screenshot Forwarding** | **Fully Mitigated** | Payloads expire after 30–60 seconds. A forwarded screenshot taken minutes prior will be rejected at the gate as expired. |
-| **Tampering with Token ID** | **Fully Mitigated** | HMAC-SHA256 signature verification fails immediately if any payload field is altered. |
-| **Replay Attacks** | **Fully Mitigated** | Single-use nonce is invalidated immediately upon successful scan. |
-| **Live Relay Attack** *(Accomplice streams live screen to gate in real-time)* | **Partially Mitigated** | **Engineering Honesty**: Pure digital QR codes *cannot* physically distinguish between an attendee displaying their phone and an attendee displaying a live video stream from a remote scalper. Aegis mitigates this by enforcing tight 15–30 second refresh windows, binding ticket ownership to the attendee's verified account, and providing attendee name display on the organizer's scanner for visual ID verification if required. |
+> **Academic & Technical Honesty**:
+> Rotating dynamic QR codes **significantly mitigate casual screenshot forwarding and offline sharing**, but they **CANNOT completely eliminate real-time live relay attacks**.
+>
+> If a bad actor video-calls an accomplice at the door or streams their rotating screen in real-time, the accomplice's phone will display a currently valid QR code.
+>
+> **Mitigations implemented by Aegis**:
+> 1. Ultra-short rotation window (15–30 seconds).
+> 2. Atomic nonce consumption on first scan.
+> 3. Gate Scanner display: Upon scanning, the scanner displays the registered attendee's full name, allowing door staff to perform an identity cross-check if required.
 
 ---
 
-## 6. ERC-721 Transfer Controls & Anti-Bypass Architecture
+## 6. Entry Verification & Backend Relayer Architecture
 
-### 6.1 The Scalping Bypass Threat
-Standard ERC-721 implementations provide public `transferFrom(from, to, tokenId)` and `safeTransferFrom(from, to, tokenId)` functions. If left unconstrained, a scalper could sell a ticket for cash off-platform and transfer the NFT directly to the buyer for 0 ETH, completely bypassing the contract's anti-scalping price cap.
+### 6.1 Multi-Tier Entry Authorization in `AegisTicket.sol`
+Calling `markAsUsed(tokenId)` is restricted to three authorized entities:
+1. **The Event Organizer's Wallet** (`events[eventId].organizer == msg.sender`).
+2. **Authorized Gate Operators** (`gateOperators[eventId][msg.sender] == true`).
+3. **The Authorized Backend Relayer** (`authorizedRelayers[msg.sender] == true`).
 
-### 6.2 OpenZeppelin v5 `_update` Override
-In OpenZeppelin Contracts v5, all token balance and ownership changes (mints, transfers, and burns) flow through a single internal hook: `_update(address to, uint256 tokenId, address auth)`.
+### 6.2 The Gasless Backend Relayer Flow
+Door staff mobile devices should not need to hold Sepolia ETH to scan tickets. Aegis provides an automated backend relayer:
 
-`AegisTicket.sol` overrides `_update` to enforce strict transfer policy:
+```
+[Attendee Phone]                     [Scanner Phone]                [Spring Boot Backend]             [Sepolia Contract]
+       │                                    │                                 │                               │
+       │─── Present Dynamic QR ────────────>│                                 │                               │
+       │                                    │─── POST /api/v1/verify/scan ───>│                               │
+       │                                    │    (payload string)             │                               │
+       │                                    │                                 │── 1. Verify HMAC & Nonce ─────│
+       │                                    │                                 │── 2. Web3j verifyTicket() ───>│
+       │                                    │                                 │<─ Confirm isUsed == false ────│
+       │                                    │                                 │── 3. Relayer signs tx ───────>│
+       │                                    │                                 │   markAsUsed(tokenId)         │
+       │                                    │                                 │<─ Wait for Tx Receipt 0x1 ────│
+       │                                    │                                 │── 4. DB: status = USED ───────│
+       │                                    │<── Return Admission Granted ────│                               │
+```
+
+### 6.3 Relayer Key Management
+- The relayer private key (`ORGANIZER_GATE_PRIVATE_KEY`) is stored strictly in backend environment variables.
+- The relayer wallet holds only small amounts of testnet ETH specifically to sponsor gate transactions.
+- It has **zero administrative authority** over contract ownership, organizer roles, or user funds.
+- **Atomic Duplicate Entry Prevention**: The smart contract enforces:
+  ```solidity
+  require(!ticket.isUsed, "Ticket already used for entry");
+  ticket.isUsed = true;
+  ```
+  Because Ethereum EVM transactions are executed serially, two scanner devices attempting to check in the same ticket at the exact same second will result in the first transaction succeeding and the second transaction reverting atomically.
+
+---
+
+## 7. ERC-721 Transfer Controls & Anti-Bypass Architecture
+
+`AegisTicket.sol` overrides OpenZeppelin v5's internal `_update()` hook:
 
 ```solidity
 function _update(
@@ -269,23 +228,20 @@ function _update(
 ) internal override(ERC721, ERC721Enumerable) returns (address) {
     address from = _ownerOf(tokenId);
 
-    // CASE 1: MINTING (from == address(0))
-    // Allowed when initiated by mintTicket()
+    // 1. MINTING: Allowed only through official mintTicket()
     if (from == address(0)) {
         require(_isApprovedTransfer[tokenId], "Direct minting unauthorized");
         delete _isApprovedTransfer[tokenId];
     }
-    // CASE 2: BURNING / CANCELLATION (to == address(0))
-    // Allowed for authorized contract cancellations
+    // 2. BURNING: Allowed for authorized cancellations
     else if (to == address(0)) {
-        // Allow burning
+        // Permitted
     }
-    // CASE 3: PEER-TO-PEER TRANSFER (from != 0 && to != 0)
-    // BLOCKS all direct transfers unless initiated by official buyResaleTicket()
+    // 3. PEER-TO-PEER TRANSFERS: BLOCKED unless routed through official resale
     else {
         require(
             _isApprovedTransfer[tokenId],
-            "Direct peer-to-peer transfers disabled. Use official Aegis resale."
+            "Direct transfers disabled. Use official Aegis resale."
         );
         delete _isApprovedTransfer[tokenId];
     }
@@ -294,262 +250,108 @@ function _update(
 }
 ```
 
-### 6.3 Matrix of Permitted Operations
-
-| Operation | `from` | `to` | `_isApprovedTransfer` Required? | Outcome |
-|---|---|---|---|---|
-| **Primary Mint** | `address(0)` | Buyer | Yes (set by `mintTicket`) | ✅ **Permitted** |
-| **Official Resale** | Seller | Buyer | Yes (set by `buyResaleTicket`) | ✅ **Permitted** (Face-value capped) |
-| **Authorized Burn** | Owner | `address(0)` | Optional / Admin | ✅ **Permitted** |
-| **Direct `transferFrom`** | User A | User B | No (flag is `false`) | ❌ **REVERT**: `"Direct peer-to-peer transfers disabled"` |
-| **Secondary Market Bypass** | User A | OpenSea | No (flag is `false`) | ❌ **REVERT**: Standard marketplace sales blocked |
+- **Minting**: Allowed (`from == 0`).
+- **Official Resale**: Allowed (`_isApprovedTransfer` set internally by `buyResaleTicket()`).
+- **Burning / Cancellation**: Allowed (`to == 0`).
+- **Direct `transferFrom` / Secondary Marketplace Sales**: Strictly **reverted**.
 
 ---
 
-## 7. FIFO Waitlist Queue Architecture
+## 8. FIFO Waitlist Queue Architecture
 
-### 7.1 Avoiding Unbounded Loops in Solidity
-Iterating over dynamic arrays in Solidity (`for (uint i = 0; i < waitlist.length; i++)`) is a dangerous anti-pattern:
-- As the waitlist grows, the gas required to iterate increases linearly ($O(N)$).
-- Once the waitlist reaches several hundred users, transactions will exceed the Ethereum block gas limit, bricking the contract (Denial of Service).
-
-### 7.2 The Aegis Hybrid FIFO Architecture
-Aegis splits the waitlist responsibility between **PostgreSQL (relational indexing)** and **Solidity (O(1) permission check)**:
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                   SUPABASE POSTGRESQL (Relational Queue)               │
-│                                                                        │
-│   • Manages the queue: position = 1, 2, 3...                           │
-│   • O(1) peek next eligible buyer:                                     │
-│     SELECT user_id, wallet_address FROM waitlist_entries               │
-│     WHERE event_id = :id AND status = 'WAITING'                        │
-│     ORDER BY position ASC LIMIT 1;                                     │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-            Seller lists resale ticket for next in line
-                                    │
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                    AEGISTICKET.SOL (Sepolia Smart Contract)            │
-│                                                                        │
-│   listForResale(tokenId, price, reservedBuyer, reservationDuration)    │
-│                                                                        │
-│   • Sets: tickets[tokenId].reservedBuyer = 0xNextEligibleBuyer         │
-│   • Sets: tickets[tokenId].reservedUntil = block.timestamp + 15 min    │
-│   • Zero loops! Pure O(1) storage write.                               │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-            Next buyer calls buyResaleTicket(tokenId)
-                                    │
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                    SMART CONTRACT ENFORCEMENT                          │
-│                                                                        │
-│   if (ticket.reservedBuyer != address(0) &&                            │
-│       block.timestamp <= ticket.reservedUntil) {                       │
-│       require(msg.sender == ticket.reservedBuyer,                      │
-│               "Ticket temporarily reserved for waitlist buyer");       │
-│   }                                                                    │
-│   • If buyer purchases: ticket transfers, waitlist advances.           │
-│   • If 15 minutes expire: reservation opens or re-lists for #2.        │
-└────────────────────────────────────────────────────────────────────────┘
-```
-
-This guarantees:
-1. **$O(1)$ Gas Complexity**: Listing and buying always cost constant gas regardless of whether 10 or 10,000 fans are waiting.
-2. **Strict Priority**: Nobody can jump the queue while the reservation window is active.
+### 8.1 Zero-Loop On-Chain Enforcement
+To avoid unbounded gas costs, the smart contract does NOT iterate over queues:
+1. **Relational Queue in Supabase PostgreSQL**: Stores waitlist records ordered by an immutable sequence:
+   ```sql
+   SELECT * FROM waitlist_entries
+   WHERE event_id = :id AND status = 'WAITING'
+   ORDER BY position ASC, joined_at ASC
+   LIMIT 1;
+   ```
+2. **Anti-Tampering Controls**:
+   - `position` is generated by an auto-incrementing sequence.
+   - `joined_at` is set by `DEFAULT NOW()` in PostgreSQL and cannot be altered by update endpoints.
+   - The public waitlist API allows any user to verify their position relative to others, preventing silent backend manipulation.
+3. **On-Chain Enforcement**:
+   - The resale listing sets `reservedBuyer` to the top candidate's wallet and `reservedUntil = block.timestamp + 15 minutes`.
+   - The contract rejects any other buyer while `block.timestamp <= reservedUntil`.
+   - After expiration, the ticket opens to the next eligible candidate or the public.
 
 ---
 
-## 8. Backend Modular Monolith Design
+## 9. Ticket Supply Enforcement & Late-Mining Recovery
+
+### 9.1 Hardcoded Smart Contract Supply Cap
+The smart contract enforces a hard ceiling on ticket supply:
+```solidity
+require(eventItem.ticketsMinted < eventItem.maxTickets, "Event is sold out");
+```
+- Database reservations are **temporary application-level locks**, NOT proof of on-chain availability.
+- The blockchain is the sole arbiter of whether a ticket exists.
+
+### 9.2 Concurrent Minting Race Condition
+Suppose an event has 1 remaining ticket (`ticketsMinted = 99, maxTickets = 100`). Two users submit minting transactions simultaneously:
+1. The EVM executes transactions serially in block ordering.
+2. Transaction 1 executes: `ticketsMinted` becomes 100. Ticket is minted.
+3. Transaction 2 executes in the same or next block: `ticketsMinted < maxTickets` evaluates to `100 < 100` (FALSE).
+4. Transaction 2 **reverts**. User 2's ETH is automatically refunded by the EVM (minus gas).
+5. The backend reconciliation service detects the revert and sets User 2's database record to `FAILED`.
+
+### 9.3 Late-Mining Recovery Scenario
+Suppose User A initiates checkout. The backend creates a 10-minute reservation lock.
+- User A's transaction is broadcast to the Sepolia mempool, but severe gas congestion delays mining.
+- At minute 10, the backend reservation expires and marks the database record `EXPIRED`.
+- At minute 11, the Sepolia transaction is finally included in a block. Because the event was not sold out, the contract successfully mints the NFT to User A.
+- **Recovery Workflow**:
+  1. The backend reconciliation service (`TicketReconciliationService`) queries Sepolia events and sees a `TicketMinted` event for User A.
+  2. The backend recognizes that on-chain reality supersedes the expired off-chain reservation.
+  3. The backend self-heals: it updates User A's ticket status from `EXPIRED` to `CONFIRMED`, binds `token_id`, and increments `tickets_sold`.
+
+---
+
+## 10. Backend Modular Monolith Design
 
 ```
 com.aegis
-├── auth/                      # Authentication & Security
-│   ├── controller/AuthController.java
-│   ├── service/AuthService.java, JwtService.java, WalletAuthService.java
-│   ├── dto/AuthResponse.java, LoginRequest.java, RegisterRequest.java, WalletVerifyRequest.java
-│   └── security/JwtFilter.java, SecurityConfig.java, UserDetailsServiceImpl.java
-│
+├── auth/                      # Authentication & Security (JWT, EIP-191)
 ├── user/                      # User Profile & Wallet Linking
-│   ├── controller/UserController.java
-│   ├── service/UserService.java
-│   ├── dto/UserDTO.java, UpdateProfileRequest.java
-│   ├── entity/User.java
-│   └── repository/UserRepository.java
-│
-├── event/                     # Event Management
-│   ├── controller/EventController.java
-│   ├── service/EventService.java
-│   ├── dto/EventDTO.java, CreateEventRequest.java
-│   ├── entity/Event.java
-│   └── repository/EventRepository.java
-│
-├── ticket/                    # Ticket Purchasing & Reconciliation
-│   ├── controller/TicketController.java
-│   ├── service/TicketService.java, TicketReconciliationService.java
-│   ├── dto/TicketDTO.java, PurchaseIntentRequest.java, PurchaseConfirmRequest.java
-│   ├── entity/Ticket.java
-│   └── repository/TicketRepository.java
-│
+├── event/                     # Event Management & On-Chain Registration
+├── ticket/                    # Ticket Purchasing & Web3j Reconciliation
 ├── resale/                    # Resale Marketplace & FIFO Waitlist
-│   ├── controller/ResaleController.java, WaitlistController.java
-│   ├── service/ResaleService.java, WaitlistService.java
-│   ├── dto/ResaleListingDTO.java, WaitlistEntryDTO.java
-│   ├── entity/ResaleListing.java, WaitlistEntry.java
-│   └── repository/ResaleListingRepository.java, WaitlistEntryRepository.java
-│
-├── verification/              # Dynamic QR Codes & Entry Gate
-│   ├── controller/VerificationController.java
-│   ├── service/VerificationService.java, QrCryptoService.java
-│   ├── dto/QrValidationRequest.java, QrValidationResponse.java, DynamicQrPayload.java
-│   └── util/ZxingQrGenerator.java
-│
-├── blockchain/                # Sepolia Web3j Integration
-│   ├── config/Web3jConfig.java
-│   ├── service/Web3jService.java, EventListenerService.java
-│   └── dto/TxReceiptDTO.java, OnChainTicketStatus.java
-│
-└── common/                    # Shared Infrastructure
-    ├── exception/GlobalExceptionHandler.java, BusinessException.java
-    ├── config/WebMvcConfig.java (CORS), OpenApiConfig.java
-    └── util/Constants.java, DateTimeUtils.java
+├── verification/              # Dynamic QR Codes, Used Nonce Cache & Relayer
+├── blockchain/                # Sepolia Web3j Integration & Contract Wrappers
+└── common/                    # Exceptions, CORS, Utilities
 ```
 
 ---
 
-## 9. Frontend Page & Component Architecture
+## 11. Frontend Page & Component Architecture
 
-Pure React 18 with JavaScript (ES6+), Vite, and Tailwind CSS:
-
-```
-frontend/src/
-├── pages/
-│   ├── HomePage.jsx             # Hero section, upcoming events, how it works
-│   ├── LoginPage.jsx            # Email/password authentication
-│   ├── RegisterPage.jsx         # Registration with role selection
-│   ├── EventsPage.jsx           # Browse, filter, and search events
-│   ├── EventDetailPage.jsx      # Event details, venue, primary ticket checkout
-│   ├── MyTicketsPage.jsx        # User wallet: tickets owned, dynamic QR modal, resale
-│   ├── ResaleMarketPage.jsx     # Anti-scalping resale market (prices <= face value)
-│   ├── WaitlistPage.jsx         # Track position in FIFO waitlist for sold-out events
-│   ├── OrganizerDashboard.jsx   # Create events, register on-chain, analytics
-│   ├── ScannerPage.jsx          # Mobile camera scanner for door staff
-│   └── ProfilePage.jsx          # Profile details, link/verify MetaMask wallet
-│
-├── components/
-│   ├── layout/                  # Navbar, Footer, AppLayout
-│   ├── events/                  # EventCard, EventGrid, EventFilter
-│   ├── tickets/                 # TicketCard, DynamicQrModal, Timeline
-│   ├── resale/                  # ResaleCard, ListResaleModal, WaitlistBanner
-│   ├── wallet/                  # ConnectWalletButton, NetworkBadge (Sepolia)
-│   └── common/                  # Button, Input, Modal, Loader, Toast
-│
-├── services/
-│   ├── api.js                   # Central Axios client with JWT interceptor
-│   ├── authService.js           # Login, register, token refresh
-│   ├── eventService.js          # Fetch and create events
-│   ├── ticketService.js         # Purchase lifecycle and ticket queries
-│   ├── resaleService.js         # Resale and waitlist endpoints
-│   ├── contractService.js       # ethers.js wrappers for AegisTicket.sol
-│   └── walletService.js         # MetaMask connection & signature helpers
-│
-├── context/
-│   ├── AuthContext.jsx          # User identity, JWT storage, role state
-│   └── WalletContext.jsx        # Connected address, Sepolia network validation
-│
-└── hooks/
-    ├── useAuth.js               # Auth state hook
-    └── useWallet.js             # Wallet connection & network verification hook
-```
+Pure React 18 with JavaScript (ES6+), Vite, and Tailwind CSS (11 pages matching all user journeys).
 
 ---
 
-## 10. REST API Endpoint Plan
+## 12. REST API Endpoint Plan
 
 All endpoints prefixed with `/api/v1`:
-
-### 10.1 Authentication (`/api/v1/auth`)
-- `POST /register`: Register user account.
-- `POST /login`: Authenticate and receive JWT.
-- `POST /wallet/nonce`: Retrieve random challenge string for EIP-191 signature.
-- `POST /wallet/verify`: Submit wallet address + signature; links wallet to user.
-
-### 10.2 Events (`/api/v1/events`)
-- `GET /`: Search and filter events.
-- `GET /{id}`: Retrieve detailed event information.
-- `POST /`: Organizer creates new event draft.
-- `PUT /{id}/activate`: Record on-chain registration transaction hash.
-- `GET /organizer`: List all events managed by the authenticated organizer.
-
-### 10.3 Tickets (`/api/v1/tickets`)
-- `POST /purchase-intent`: Reserve ticket slot for 10 minutes (`status = PENDING`).
-- `POST /confirm`: Submit transaction hash; backend verifies on Sepolia via Web3j before setting `CONFIRMED`.
-- `POST /cancel-intent`: User rejected MetaMask prompt; unlocks reserved slot (`status = FAILED`).
-- `GET /my-tickets`: Retrieve all tickets owned by the authenticated user.
-- `GET /{id}/dynamic-qr`: Generate a cryptographically signed HMAC dynamic QR payload.
-
-### 10.4 Resale & Waitlist (`/api/v1/resale`, `/api/v1/waitlist`)
-- `POST /resale/list`: List an owned ticket for resale (backend verifies price $\le$ original price).
-- `GET /resale/listings`: Browse active resale listings.
-- `POST /resale/confirm`: Submit resale purchase transaction hash.
-- `POST /waitlist/join`: Join the FIFO waitlist for a sold-out event.
-- `GET /waitlist/my-status`: View user's current queue position and notification status.
-
-### 10.5 Verification (`/api/v1/verify`)
-- `POST /scan`: Organizer scans dynamic QR code; verifies HMAC, expiration, and Sepolia `!isUsed`.
-- `POST /mark-used`: Execute on-chain entry confirmation and mark ticket `USED`.
+- `/auth`: Registration, login, wallet nonce challenge, signature verification.
+- `/events`: Search, discovery, organizer event creation, on-chain activation.
+- `/tickets`: Purchase intent (10-min reservation), purchase confirmation (Web3j verification), dynamic QR generation.
+- `/resale` & `/waitlist`: Listing, buying, FIFO queue status, priority window checks.
+- `/verify`: Gate scanner endpoint (HMAC verification, nonce consumption, relayer entry execution).
 
 ---
 
-## 11. Security & Authentication Model
+## 13. Security & Authentication Model
 
-1. **Passwords**: BCrypt hashed (strength factor 12). Never stored in plain text.
-2. **Stateless JWT**: Standard Bearer token with 24-hour expiration containing user ID, email, and role.
-3. **Wallet Verification (EIP-191)**: Cryptographic signature verification proves wallet ownership without exposing private keys.
-4. **Role-Based Access Control**: `ROLE_USER`, `ROLE_ORGANIZER`, `ROLE_ADMIN`.
-5. **CORS Policy**: Configured to accept requests exclusively from approved Vercel production domain and local development (`localhost:5173`).
+- BCrypt (12 rounds) for passwords.
+- Stateless 24-hour Bearer JWTs.
+- EIP-191 cryptographic wallet signature verification.
+- RBAC: `ROLE_USER`, `ROLE_ORGANIZER`, `ROLE_ADMIN`.
+- Relayer private key restricted to gas-sponsoring entry calls.
 
 ---
 
-## 12. Environment Configuration & Deployment
+## 14. Environment Configuration & Deployment
 
-### 12.1 Backend Configuration (`backend/.env` / Render)
-
-```env
-SERVER_PORT=8080
-SPRING_PROFILES_ACTIVE=prod
-
-# Supabase PostgreSQL (Direct JDBC over SSL)
-DB_URL=jdbc:postgresql://db.<supabase-project-ref>.supabase.co:5432/postgres?sslmode=require
-DB_USERNAME=postgres
-DB_PASSWORD=<your-supabase-db-password>
-
-# Security Secrets (Off-Chain)
-JWT_SECRET=<min-64-character-random-hex-string>
-JWT_EXPIRATION_MS=86400000
-QR_SECRET_KEY=<min-32-character-random-secret-for-hmac>
-
-# Sepolia Blockchain (Web3j)
-SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/<your-infura-or-alchemy-api-key>
-CONTRACT_ADDRESS=0x<deployed-aegis-ticket-contract-address>
-
-# CORS
-CORS_ALLOWED_ORIGINS=https://aegis-ticketing.vercel.app,http://localhost:5173
-```
-
-### 12.2 Frontend Configuration (`frontend/.env` / Vercel)
-
-```env
-VITE_API_URL=https://aegis-backend.onrender.com/api/v1
-VITE_CONTRACT_ADDRESS=0x<deployed-aegis-ticket-contract-address>
-VITE_SEPOLIA_CHAIN_ID=11155111
-VITE_SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/<your-infura-or-alchemy-api-key>
-```
-
-### 12.3 Blockchain Configuration (`blockchain/.env`)
-
-```env
-SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/<your-infura-or-alchemy-api-key>
-DEPLOYER_PRIVATE_KEY=<your-testnet-wallet-private-key-with-sepolia-eth>
-ETHERSCAN_API_KEY=<optional-for-contract-verification>
-```
+Documented in `backend/.env.example`, `frontend/.env.example`, and `blockchain/.env.example`.

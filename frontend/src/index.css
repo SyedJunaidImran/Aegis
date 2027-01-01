@@ -1,0 +1,107 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    margin: 0;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #160D1B;
+    color: #F4EDF7;
+    overflow-x: hidden;
+  }
+
+  /* Custom scrollbar matching dark plum aesthetic */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #160D1B;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #3B2844;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #A76CE8;
+  }
+}
+
+/* Custom glow and ticket graphic aesthetics */
+.glow-magenta {
+  box-shadow: 0 0 25px -5px rgba(213, 27, 221, 0.4);
+}
+
+.glow-magenta-lg {
+  box-shadow: 0 0 50px -10px rgba(213, 27, 221, 0.5);
+}
+
+.glow-lavender {
+  box-shadow: 0 0 25px -5px rgba(167, 108, 232, 0.35);
+}
+
+/* Viewfinder bracket corners for Gate Scanner */
+.viewfinder-bracket {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: #D51BDD;
+  border-style: solid;
+  pointer-events: none;
+}
+.viewfinder-tl {
+  top: 16px;
+  left: 16px;
+  border-width: 3px 0 0 3px;
+  border-top-left-radius: 8px;
+}
+.viewfinder-tr {
+  top: 16px;
+  right: 16px;
+  border-width: 3px 3px 0 0;
+  border-top-right-radius: 8px;
+}
+.viewfinder-bl {
+  bottom: 16px;
+  left: 16px;
+  border-width: 0 0 3px 3px;
+  border-bottom-left-radius: 8px;
+}
+.viewfinder-br {
+  bottom: 16px;
+  right: 16px;
+  border-width: 0 3px 3px 0;
+  border-bottom-right-radius: 8px;
+}
+
+/* Ticket tear cutout effect */
+.ticket-notch-left {
+  position: relative;
+}
+.ticket-notch-left::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #160D1B;
+}
+
+.ticket-notch-right {
+  position: relative;
+}
+.ticket-notch-right::after {
+  content: '';
+  position: absolute;
+  right: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: #160D1B;
+}

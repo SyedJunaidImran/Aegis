@@ -1,0 +1,33 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+
+aegis:
+  jwt:
+    secret: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    expiration-ms: 3600000
+
+  qr:
+    secret: test_qr_secret_key_used_strictly_for_local_testing_purposes_only
+    validity-seconds: 30
+
+  blockchain:
+    rpc-url: https://sepolia.example.com
+    contract-address: "0x0000000000000000000000000000000000000000"
+    relayer-private-key: ""
+
+  seeding:
+    demo-events:
+      enabled: false
+
+  cors:
+    allowed-origins: http://localhost:5173
+

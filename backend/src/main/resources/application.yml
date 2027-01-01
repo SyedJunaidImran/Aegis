@@ -1,0 +1,60 @@
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: always
+    include-binding-errors: always
+
+spring:
+  application:
+    name: aegis-backend
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 300000
+      connection-timeout: 20000
+      max-lifetime: 1200000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+    show-sql: false
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+aegis:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+
+  qr:
+    secret: ${QR_SECRET_KEY}
+    validity-seconds: ${QR_VALIDITY_SECONDS:30}
+
+  blockchain:
+    rpc-url: ${SEPOLIA_RPC_URL:https://rpc.sepolia.org}
+    contract-address: ${CONTRACT_ADDRESS:0x0000000000000000000000000000000000000000}
+    relayer-private-key: ${AEGIS_RELAYER_PRIVATE_KEY:}
+    chain-id: ${SEPOLIA_CHAIN_ID:11155111}
+
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,https://aegis-ticketing.vercel.app}
+
+  seeding:
+    demo-events:
+      enabled: ${AEGIS_SEEDING_DEMO_EVENTS_ENABLED:false}
+      organizer-email: ${AEGIS_DEMO_ORGANIZER_EMAIL:organizer@aegis.com}
+      organizer-password: ${AEGIS_DEMO_ORGANIZER_PASSWORD:}

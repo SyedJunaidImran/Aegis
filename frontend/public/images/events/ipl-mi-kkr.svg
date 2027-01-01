@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+  <defs>
+    <linearGradient id="miKkrBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#160D1B"/>
+      <stop offset="40%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#2E1065"/>
+    </linearGradient>
+    <linearGradient id="miGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="kkrGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#581C87"/>
+    </linearGradient>
+    <filter id="miGlow">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#miKkrBg)"/>
+
+  <!-- Stadium Skyline Silhouette -->
+  <path d="M 0 350 L 80 320 L 140 335 L 220 300 L 300 340 L 500 340 L 580 310 L 660 330 L 730 305 L 800 350 L 800 450 L 0 450 Z" fill="#160D1B" opacity="0.8"/>
+
+  <!-- Spotlights -->
+  <circle cx="200" cy="90" r="35" fill="#38BDF8" opacity="0.2" filter="url(#miGlow)"/>
+  <line x1="200" y1="90" x2="350" y2="350" stroke="#38BDF8" stroke-width="50" opacity="0.08"/>
+
+  <circle cx="600" cy="90" r="35" fill="#C084FC" opacity="0.2" filter="url(#miGlow)"/>
+  <line x1="600" y1="90" x2="450" y2="350" stroke="#C084FC" stroke-width="50" opacity="0.08"/>
+
+  <!-- Teams -->
+  <g transform="translate(180, 130)">
+    <circle cx="45" cy="45" r="48" fill="url(#miGrad)" stroke="#38BDF8" stroke-width="3"/>
+    <text x="45" y="53" font-family="Arial, sans-serif" font-weight="900" font-size="24" fill="#FFF" text-anchor="middle">MI</text>
+  </g>
+
+  <text x="400" y="180" font-family="Arial, sans-serif" font-weight="900" font-size="32" fill="#D9823B" text-anchor="middle" filter="url(#miGlow)">VS</text>
+
+  <g transform="translate(530, 130)">
+    <circle cx="45" cy="45" r="48" fill="url(#kkrGrad)" stroke="#FACC15" stroke-width="3"/>
+    <text x="45" y="53" font-family="Arial, sans-serif" font-weight="900" font-size="24" fill="#FFF" text-anchor="middle">KKR</text>
+  </g>
+
+  <!-- Trophy Icon in Center -->
+  <g transform="translate(375, 205) scale(0.65)">
+    <path d="M 10 20 L 70 20 L 60 70 Q 40 90 20 70 Z" fill="#FACC15" filter="url(#miGlow)"/>
+    <rect x="32" y="85" width="16" height="20" fill="#CA8A04"/>
+    <rect x="20" y="105" width="40" height="10" rx="3" fill="#A16207"/>
+    <path d="M 10 30 Q -10 45 15 60" stroke="#FACC15" stroke-width="4" fill="none"/>
+    <path d="M 70 30 Q 90 45 65 60" stroke="#FACC15" stroke-width="4" fill="none"/>
+  </g>
+
+  <!-- Tags -->
+  <rect x="30" y="30" width="150" height="30" rx="15" fill="#25182B" stroke="#D51BDD" stroke-width="1.5"/>
+  <text x="105" y="50" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#D51BDD" text-anchor="middle">IPL CLASH</text>
+
+  <!-- Titles -->
+  <text x="400" y="335" font-family="Arial, sans-serif" font-weight="900" font-size="30" fill="#F4EDF7" text-anchor="middle">IPL 2026: MI vs KKR</text>
+  <text x="400" y="370" font-family="Arial, sans-serif" font-weight="600" font-size="16" fill="#A76CE8" text-anchor="middle">Wankhede Stadium, Marine Lines, Mumbai</text>
+  <text x="400" y="415" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#39D6A0" text-anchor="middle" letter-spacing="1.5">OFFICIAL FACE-VALUE RESALE PROTECTED</text>
+</svg>
+

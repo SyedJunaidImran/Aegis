@@ -1,0 +1,12 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "chainIdHex": "0xaa36a7",
+  "contractAddress": "0x002B6Bf069900AD34CE4bC7Cdc05bb4CBafc981b",
+  "deployerAddress": "0xCD1aeE86c074729cf2167570aE7Cd4e9f02385BA",
+  "transactionHash": "0x3c772cd40cb65c493f236498f06ddb7f8230d704563c5a230439baee3f20acef",
+  "deployedAt": "2026-11-08T17:34:01.132Z",
+  "contractName": "AegisTicket",
+  "compiler": "0.8.24",
+  "initialOwner": "0xCD1aeE86c074729cf2167570aE7Cd4e9f02385BA"
+}

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+  <defs>
+    <linearGradient id="collegeBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#160D1B"/>
+      <stop offset="40%" stop-color="#31133D"/>
+      <stop offset="80%" stop-color="#581C87"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <radialGradient id="paintSplash" cx="50%" cy="35%" r="45%">
+      <stop offset="0%" stop-color="#FF38EA" stop-opacity="0.4"/>
+      <stop offset="50%" stop-color="#FDE047" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#160D1B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#collegeBg)"/>
+  <rect width="800" height="450" fill="url(#paintSplash)"/>
+
+  <!-- Dynamic Festival Paint Splatters & Flags -->
+  <g fill="#D51BDD" opacity="0.7">
+    <circle cx="280" cy="110" r="14"/><circle cx="310" cy="90" r="8"/><circle cx="260" cy="130" r="6"/>
+  </g>
+  <g fill="#39D6A0" opacity="0.7">
+    <circle cx="520" cy="110" r="12"/><circle cx="490" cy="95" r="7"/><circle cx="540" cy="130" r="6"/>
+  </g>
+  <g fill="#FDE047" opacity="0.7">
+    <circle cx="350" cy="70" r="10"/><circle cx="450" cy="70" r="11"/>
+  </g>
+
+  <!-- DJ Turntable / Cultural Mask Graphic -->
+  <g transform="translate(400, 155) scale(0.9)">
+    <circle cx="0" cy="0" r="55" fill="#25182B" stroke="#D51BDD" stroke-width="4"/>
+    <circle cx="0" cy="0" r="38" fill="#160D1B" stroke="#A76CE8" stroke-width="2"/>
+    <circle cx="0" cy="0" r="16" fill="#FDE047"/>
+    <!-- Headphone Arc -->
+    <path d="M -65 10 C -70 -60 70 -60 65 10" stroke="#F4EDF7" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <rect x="-75" y="0" width="16" height="26" rx="6" fill="#D9823B"/>
+    <rect x="59" y="0" width="16" height="26" rx="6" fill="#D9823B"/>
+  </g>
+
+  <!-- Tag -->
+  <rect x="30" y="30" width="180" height="30" rx="15" fill="#25182B" stroke="#FF38EA" stroke-width="1.5"/>
+  <text x="120" y="50" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#FF38EA" text-anchor="middle">COLLEGE CULTURAL FEST</text>
+
+  <!-- Titles -->
+  <text x="400" y="325" font-family="Arial, sans-serif" font-weight="900" font-size="28" fill="#F4EDF7" text-anchor="middle">Mood Indigo 2026: IIT Bombay</text>
+  <text x="400" y="360" font-family="Arial, sans-serif" font-weight="600" font-size="16" fill="#FDE047" text-anchor="middle">Asia's Largest College Cultural Extravaganza • 4 Pro-Nights</text>
+  <text x="400" y="390" font-family="Arial, sans-serif" font-weight="500" font-size="14" fill="#9E8CAA" text-anchor="middle">IIT Bombay Gymkhana Grounds, Powai, Mumbai</text>
+  <text x="400" y="425" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#39D6A0" text-anchor="middle" letter-spacing="1.5">STUDENT NFT VERIFICATION &amp; DYNAMIC QR</text>
+</svg>
+

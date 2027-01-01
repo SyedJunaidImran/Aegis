@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%">
+  <defs>
+    <linearGradient id="aiBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#160D1B"/>
+      <stop offset="50%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <filter id="aiGlow">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#aiBg)"/>
+
+  <!-- Neural Network Synapse Graphic -->
+  <g transform="translate(400, 150)" filter="url(#aiGlow)">
+    <!-- Central AI Core -->
+    <circle cx="0" cy="0" r="32" fill="#25182B" stroke="#00F0FF" stroke-width="3"/>
+    <circle cx="0" cy="0" r="14" fill="#D51BDD"/>
+    <!-- Outer Nodes -->
+    <circle cx="-90" cy="-40" r="10" fill="#39D6A0"/>
+    <circle cx="90" cy="-40" r="10" fill="#39D6A0"/>
+    <circle cx="-120" cy="30" r="10" fill="#A76CE8"/>
+    <circle cx="120" cy="30" r="10" fill="#A76CE8"/>
+    <circle cx="0" cy="70" r="12" fill="#D9823B"/>
+    <!-- Connections -->
+    <line x1="0" y1="0" x2="-90" y2="-40" stroke="#00F0FF" stroke-width="2"/>
+    <line x1="0" y1="0" x2="90" y2="-40" stroke="#00F0FF" stroke-width="2"/>
+    <line x1="0" y1="0" x2="-120" y2="30" stroke="#00F0FF" stroke-width="2"/>
+    <line x1="0" y1="0" x2="120" y2="30" stroke="#00F0FF" stroke-width="2"/>
+    <line x1="0" y1="0" x2="0" y2="70" stroke="#00F0FF" stroke-width="2"/>
+    <line x1="-90" y1="-40" x2="-120" y2="30" stroke="#A76CE8" stroke-width="1.5" stroke-dasharray="3,3"/>
+    <line x1="90" y1="-40" x2="120" y2="30" stroke="#A76CE8" stroke-width="1.5" stroke-dasharray="3,3"/>
+  </g>
+
+  <!-- Tag -->
+  <rect x="30" y="30" width="160" height="30" rx="15" fill="#25182B" stroke="#00F0FF" stroke-width="1.5"/>
+  <text x="110" y="50" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#00F0FF" text-anchor="middle">AI &amp; AGENTS EXPO</text>
+
+  <!-- Titles -->
+  <text x="400" y="325" font-family="Arial, sans-serif" font-weight="900" font-size="28" fill="#F4EDF7" text-anchor="middle">AI Horizons: GenAI &amp; Autonomous Agents</text>
+  <text x="400" y="360" font-family="Arial, sans-serif" font-weight="600" font-size="16" fill="#D9823B" text-anchor="middle">Enterprise LLMs • Agent Swarms • Multimodal Systems</text>
+  <text x="400" y="390" font-family="Arial, sans-serif" font-weight="500" font-size="14" fill="#9E8CAA" text-anchor="middle">Hyderabad International Convention Centre (HICC), Hyderabad</text>
+  <text x="400" y="425" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#39D6A0" text-anchor="middle" letter-spacing="1.5">ORGANIZER RELAYER VERIFIED ADMISSION</text>
+</svg>
+
